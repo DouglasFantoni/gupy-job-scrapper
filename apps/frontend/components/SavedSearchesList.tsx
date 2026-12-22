@@ -150,14 +150,14 @@ export default function SavedSearchesList({ onUseSearch, currentConfigId, onConf
               <div className="ml-4 flex flex-col gap-2">
                 <button
                   onClick={() => handleUseSearch(config)}
-                  className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 font-medium whitespace-nowrap"
+                  className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 font-medium whitespace-nowrap"
                 >
                   Carregar Busca
                 </button>
                 <button
                   onClick={(e: React.MouseEvent) => handleDelete(config, e)}
                   disabled={deletingIds.has(config.id!)}
-                  className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500 focus:ring-offset-2 font-medium whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {deletingIds.has(config.id!) ? 'Excluindo...' : 'Excluir'}
                 </button>

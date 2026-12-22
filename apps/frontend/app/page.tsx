@@ -186,7 +186,7 @@ export default function Home() {
   return (
     <div className="h-full flex flex-col py-2 px-2 sm:py-4 sm:px-4 lg:py-4 lg:px-6">
       <div className="max-w-[1850px] w-full mx-auto flex flex-col flex-1 overflow-hidden">
-        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-2 sm:mb-4 text-center flex-shrink-0">
+        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-2 sm:mb-4 text-center shrink-0">
           Gupy Job Scraper
         </h1>
 

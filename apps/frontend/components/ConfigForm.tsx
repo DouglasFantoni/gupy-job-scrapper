@@ -162,7 +162,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           type="button"
           onClick={clearForm}
           disabled={isSaving}
-          className="flex items-center gap-1 bg-gray-200 text-gray-700 py-1 px-2 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs"
+          className="flex items-center gap-1 bg-gray-200 text-gray-700 py-1 px-2 rounded-md hover:bg-gray-300 focus:outline-hidden focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs"
           title="Limpar formulário"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -181,7 +181,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           value={searchName}
           onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchName(e.target.value)}
           required
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
           placeholder="Ex: Busca Frontend React"
         />
       </div>
@@ -195,7 +195,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setTitleKeywords(e.target.value)}
           required
           rows={3}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
           placeholder="Ex: front end, frontend, desenvolvedor react"
         />
       </div>
@@ -208,7 +208,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           type="date"
           value={dateStart}
           onChange={(e: ChangeEvent<HTMLInputElement>) => setDateStart(e.target.value)}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
         />
       </div>
 
@@ -220,7 +220,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           value={descriptionKeywords}
           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescriptionKeywords(e.target.value)}
           rows={2}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
           placeholder="Ex: react, javascript"
         />
       </div>
@@ -236,7 +236,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
                 type="checkbox"
                 checked={workplaceTypes.includes(value)}
                 onChange={() => handleWorkplaceTypeChange(value)}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded-sm"
               />
               <span className="ml-2 text-sm text-gray-700">
                 {label}
@@ -254,7 +254,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           value={excludeKeywords}
           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setExcludeKeywords(e.target.value)}
           rows={2}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
           placeholder="Ex: Inglês avançado, inglês fluente"
         />
       </div>
@@ -266,7 +266,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
         <select
           value={state}
           onChange={(e: ChangeEvent<HTMLSelectElement>) => setState(e.target.value)}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm bg-white"
         >
           {STATE_OPTIONS.map(({ value, label }) => (
             <option key={value} value={value}>
@@ -284,7 +284,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           type="text"
           value={country}
           onChange={(e: ChangeEvent<HTMLInputElement>) => setCountry(e.target.value)}
-          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
           placeholder="Ex: Brasil"
         />
       </div>
@@ -300,7 +300,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
                 type="checkbox"
                 checked={jobTypes.includes(value)}
                 onChange={() => handleJobTypeChange(value)}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded-sm"
               />
               <span className="ml-2 text-sm text-gray-700">
                 {label}
@@ -315,7 +315,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           type="button"
           onClick={handleUpdate}
           disabled={isSaving || !selectedConfigId || !searchName.trim() || !titleKeywords.trim()}
-          className="w-full bg-green-600 text-white py-1.5 sm:py-2 px-2 sm:px-4 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm sm:text-base"
+          className="w-full bg-green-600 text-white py-1.5 sm:py-2 px-2 sm:px-4 rounded-md hover:bg-green-700 focus:outline-hidden focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm sm:text-base"
         >
           {isSaving ? 'Atualizando...' : 'Atualizar Configuração de Busca'}
         </button>
@@ -323,7 +323,7 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
           type="button"
           onClick={handleSaveNew}
           disabled={isSaving || !searchName.trim() || !titleKeywords.trim()}
-          className="w-full bg-blue-600 text-white py-1.5 sm:py-2 px-2 sm:px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm sm:text-base"
+          className="w-full bg-blue-600 text-white py-1.5 sm:py-2 px-2 sm:px-4 rounded-md hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm sm:text-base"
         >
           {isSaving ? 'Salvando...' : 'Salvar Novo'}
         </button>

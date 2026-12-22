@@ -19,7 +19,7 @@ export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords
   return (
     <>
       <div
-        className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
+        className="fixed inset-0 bg-black/50 z-40 transition-opacity"
         onClick={onClose}
       />
       
@@ -29,7 +29,7 @@ export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
           style={{ pointerEvents: 'auto' }}
         >
-          <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 flex justify-between items-start flex-shrink-0">
+          <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 flex justify-between items-start shrink-0">
             <div className="flex-1 pr-4">
               <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-1 text-center">
                 {vacancy.name}
@@ -70,7 +70,7 @@ export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords
             </div>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 rounded p-1 flex-shrink-0"
+              className="text-gray-400 hover:text-gray-600 focus:outline-hidden focus:ring-2 focus:ring-gray-500 rounded-sm p-1 shrink-0"
               aria-label="Fechar"
             >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,10 +112,10 @@ export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords
             )}
           </div>
 
-          <div className="px-4 sm:px-6 py-3 border-t border-gray-200 flex justify-end flex-shrink-0">
+          <div className="px-4 sm:px-6 py-3 border-t border-gray-200 flex justify-end shrink-0">
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 text-sm font-medium"
+              className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-hidden focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 text-sm font-medium"
             >
               Fechar
             </button>

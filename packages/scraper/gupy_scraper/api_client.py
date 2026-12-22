@@ -1,3 +1,4 @@
+import math
 import random
 import time
 from email.utils import parsedate_to_datetime
@@ -83,6 +84,9 @@ def _retry_after_seconds(response) -> Optional[float]:
         if when.tzinfo is None:
             when = when.replace(tzinfo=timezone.utc)
         seconds = (when - datetime.now(timezone.utc)).total_seconds()
+    if not math.isfinite(seconds):
+        # 'nan'/'inf' passam no float(); nan quebraria o time.sleep
+        return None
     return min(max(seconds, 0.0), MAX_RETRY_AFTER)
 
 

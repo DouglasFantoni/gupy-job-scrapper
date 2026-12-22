@@ -192,6 +192,14 @@ class TestBackoff:
         api_client._get_json(session, 'u', backoff=1.0)
         assert 1.0 <= no_sleep.call_args.args[0] <= 2.0
 
+    @pytest.mark.parametrize('value', ['nan', 'NaN', 'inf', '-inf', 'Infinity'])
+    def test_non_finite_retry_after_falls_back_to_backoff(self, no_sleep, value):
+        session = MagicMock()
+        session.get.side_effect = [make_response(status=429, headers={'Retry-After': value}),
+                                   make_response({'ok': True})]
+        assert api_client._get_json(session, 'u', backoff=1.0) == {'ok': True}
+        assert 1.0 <= no_sleep.call_args.args[0] <= 2.0
+
     def test_exponential_backoff_with_jitter(self, no_sleep):
         session = MagicMock()
         session.get.return_value = make_response(status=503, headers={'Retry-After': '50'})

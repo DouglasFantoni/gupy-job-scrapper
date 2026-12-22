@@ -213,6 +213,14 @@ class RunSearchTaskTestCase(TestCase):
         self.assertEqual(sorted(instance.search_jobs.call_args.args[0]), ['django', 'python'])  # snapshot, não a config viva ('ruby')
 
     @patch('jobs.views.JobScraperService')
+    def test_debug_log_shows_search_filters(self, mock_service):
+        mock_service.return_value.search_jobs.return_value = ([], {'erros_api': 0})
+        with self.assertLogs('jobs.views', level='DEBUG') as logs:
+            run_search_task(self.search.id)
+        debug = [line for line in logs.output if line.startswith('DEBUG:')]
+        self.assertTrue(any(f'Search {self.search.id}: config_id={self.config.id}' in line for line in debug))
+
+    @patch('jobs.views.JobScraperService')
     def test_api_error_marks_search_as_error(self, mock_service):
         mock_service.return_value.search_jobs.side_effect = GupyAPIError('Todas as buscas falharam')
         run_search_task(self.search.id)

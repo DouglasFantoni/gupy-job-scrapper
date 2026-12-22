@@ -4,6 +4,7 @@ Testes das variáveis de ambiente lidas em scraper/settings.py
 Cada caso importa o settings num processo novo, com o ambiente controlado.
 """
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -12,7 +13,7 @@ from pathlib import Path
 import pytest
 
 API_DIR = Path(__file__).resolve().parents[2]
-VARS = ('DJANGO_DEBUG', 'DEBUG', 'SECRET_KEY', 'ALLOWED_HOSTS')
+VARS = ('DJANGO_DEBUG', 'DEBUG', 'SECRET_KEY', 'ALLOWED_HOSTS', 'LOG_LEVEL')
 
 
 def load_settings(**env):
@@ -26,7 +27,9 @@ def load_settings(**env):
     code = (
         'import json, dotenv; dotenv.load_dotenv = lambda *a, **k: False; '
         'import scraper.settings as s; '
-        'print(json.dumps({"DEBUG": s.DEBUG, "ALLOWED_HOSTS": s.ALLOWED_HOSTS}))'
+        'print(json.dumps({"DEBUG": s.DEBUG, "ALLOWED_HOSTS": s.ALLOWED_HOSTS, '
+        '"LOG_LEVEL": s.LOG_LEVEL, '
+        '"LOGGER_LEVELS": {k: v["level"] for k, v in s.LOGGING["loggers"].items()}}))'
     )
     result = subprocess.run(
         [sys.executable, '-c', code], cwd=API_DIR, env=full_env,
@@ -95,3 +98,33 @@ def test_allowed_hosts_com_debug():
 def test_secret_key_obrigatoria_sem_debug():
     with pytest.raises(RuntimeError, match='SECRET_KEY'):
         load_settings(DJANGO_DEBUG='false')
+
+
+def test_log_level_padrao_info():
+    settings = load_settings()
+    assert settings['LOG_LEVEL'] == 'INFO'
+    assert settings['LOGGER_LEVELS'] == {'jobs': 'INFO', 'gupy_scraper': 'INFO'}
+
+
+def test_log_level_vazio_usa_info():
+    assert load_settings(LOG_LEVEL='  ')['LOG_LEVEL'] == 'INFO'
+
+
+def test_log_level_debug_sem_diferenciar_maiusculas():
+    settings = load_settings(LOG_LEVEL=' debug ')
+    assert settings['LOG_LEVEL'] == 'DEBUG'
+    assert settings['LOGGER_LEVELS'] == {'jobs': 'DEBUG', 'gupy_scraper': 'DEBUG'}
+
+
+def test_log_level_invalido_falha():
+    with pytest.raises(RuntimeError, match='LOG_LEVEL'):
+        load_settings(LOG_LEVEL='verbose')
+
+
+@pytest.mark.parametrize('name', ['jobs', 'gupy_scraper'])
+def test_loggers_das_buscas_mostram_info(name):
+    # Django já aplicou LOGGING neste processo: os INFO das buscas chegam ao console
+    logger = logging.getLogger(name)
+    assert logger.isEnabledFor(logging.INFO)
+    assert any(isinstance(h, logging.StreamHandler) for h in logger.handlers)
+    assert logger.propagate is False

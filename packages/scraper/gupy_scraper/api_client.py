@@ -112,6 +112,7 @@ def _get_json(session: requests.Session, url: str, retries: int = 3, backoff: fl
 
     for attempt in range(retries):
         try:
+            logger.debug("GET %s (tentativa %d/%d)", url, attempt + 1, retries)
             response = session.get(url, timeout=30)
             if response.status_code in RETRY_STATUS_CODES:
                 raise requests.HTTPError(f"HTTP {response.status_code}", response=response)
@@ -124,6 +125,7 @@ def _get_json(session: requests.Session, url: str, retries: int = 3, backoff: fl
             if status is not None and 400 <= status < 500 and status != 429:
                 break
             if attempt < retries - 1:
+                logger.debug("Falha em %s (%s); nova tentativa", url, e)
                 time.sleep(_backoff_delay(attempt, backoff, error_response))
 
     raise GupyAPIError(f"Falha ao buscar {url}: {last_exc}") from last_exc
@@ -199,6 +201,10 @@ def fetch_all_jobs_from_api(
             for future in as_completed(futures):
                 # GupyAPIError propaga
                 pages[futures[future]] = future.result().get('data') or []
+                logger.debug(
+                    "'%s': página offset=%d com %d vagas",
+                    keyword, futures[future], len(pages[futures[future]])
+                )
         except BaseException:
             # Uma página falhou: o resultado da palavra-chave já está perdido,
             # então descarta as páginas que ainda não começaram em vez de

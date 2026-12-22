@@ -35,6 +35,11 @@ def run_search_task(search_id):
         description_keywords = parse_keywords(config_snapshot.get('description_required_keywords', ''))
         
         date_start_dt = parse_date_from_snapshot(config_snapshot.get('date_start'))
+
+        logger.debug(
+            "Search %s: config_id=%s títulos=%s descrição=%s date_start=%s",
+            search_id, config.id, title_keywords, description_keywords, date_start_dt
+        )
         
         scraper = JobScraperService(
             date_start=date_start_dt if date_start_dt else None,

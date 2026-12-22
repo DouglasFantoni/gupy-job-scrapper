@@ -86,6 +86,18 @@ class TestFetchAll:
         assert calls[0] == (0, 10)
         assert sorted(calls[1:]) == [(0, 100), (100, 100), (200, 100)]
 
+    def test_debug_logs_urls_and_pages(self, caplog):
+        with caplog.at_level('DEBUG', logger='gupy_scraper'):
+            self.run(150)
+        msgs = [r.getMessage() for r in caplog.records if r.levelname == 'DEBUG']
+        assert any(m.startswith('GET https://') for m in msgs)
+        assert any("página offset=100 com 50 vagas" in m for m in msgs)
+
+    def test_no_debug_logs_at_info(self, caplog):
+        with caplog.at_level('INFO', logger='gupy_scraper'):
+            self.run(150)
+        assert not [r for r in caplog.records if r.levelname == 'DEBUG']
+
     def test_caps_at_10000_window(self):
         jobs, total, calls = self.run(15000)
         assert total == 15000

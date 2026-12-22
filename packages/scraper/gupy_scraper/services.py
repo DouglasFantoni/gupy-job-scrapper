@@ -109,6 +109,14 @@ class JobScraperService:
             "salva": 0
         }
         errors = []
+
+        logger.debug(
+            "Iniciando busca: títulos=%s workplace_types=%s state=%s country=%s "
+            "job_types=%s date_start=%s descrição=%s exclusão=%s",
+            title_keywords, self.workplace_types, self.state, self.country,
+            self.job_types, self.date_start, self.description_required_keywords,
+            self.exclude_keywords
+        )
         
         for keyword in title_keywords:
             logger.info(f"Buscando vagas para: '{keyword}'")
@@ -137,6 +145,7 @@ class JobScraperService:
                     all_vacancies.append(processed_data)
         
         stats["erros_api"] = len(errors)
+        logger.debug("Busca finalizada: %d vagas válidas, stats=%s", len(all_vacancies), stats)
         if errors and len(errors) == len(title_keywords):
             raise GupyAPIError("Todas as buscas falharam: " + "; ".join(errors))
         

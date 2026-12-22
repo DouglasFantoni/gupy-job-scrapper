@@ -21,11 +21,16 @@ O projeto funciona sem arquivo `.env` usando valores padrão. Se quiser personal
 ```env
 # Django
 SECRET_KEY=django-insecure-dev-key-change-in-production
-DEBUG=True
-ALLOWED_HOSTS=*
+DJANGO_DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
 ```
 
-**Nota:** Todas essas variáveis têm valores padrão no código, então o arquivo `.env` é opcional para desenvolvimento. É recomendado apenas se você precisar de configurações específicas. O arquivo `.env` é montado automaticamente no container do backend via Docker Compose se existir.
+Há um modelo comentado em `.env.example` (`cp .env.example .env`).
+
+**Notas:**
+- Todas essas variáveis têm valores padrão no código, então o arquivo `.env` é opcional para desenvolvimento. Se existir, o Docker Compose o carrega no container do backend (`env_file`); se não existir, nada quebra.
+- `DJANGO_DEBUG` liga/desliga o modo debug (o nome antigo `DEBUG` ainda é aceito). Com debug desligado, `SECRET_KEY` passa a ser obrigatória e `ALLOWED_HOSTS` define os hosts aceitos.
+- Mudanças no `.env` exigem recriar o container: `docker compose up -d --force-recreate backend`.
 
 #### Frontend
 
@@ -33,14 +38,16 @@ A variável `NEXT_PUBLIC_API_URL` já está configurada no `docker-compose.yml` 
 
 #### Banco de Dados
 
-As migrações são executadas automaticamente no startup do backend. O banco de dados SQLite é persistido através do volume montado `./apps/api:/app` no Docker Compose (arquivo `db.sqlite3` será criado em `apps/api/` no host).
+As migrações são executadas automaticamente no startup do backend. O banco de dados SQLite é persistido através do volume montado `./apps/api:/app` no Docker Compose (arquivo `db.sqlite3` será criado em `apps/api/` no host). Como é uma pasta do host (e não um volume do Docker), `docker compose down -v` **não** apaga o banco.
+
+Buscas que estavam em andamento quando o backend reiniciou são marcadas como erro no startup (`manage.py recover_stale_searches`), para não ficarem eternamente "em execução".
 
 ## Pré-requisitos
 
 - Docker
-- Docker Compose
+- Docker Compose v2.24 ou superior (comando `docker compose`)
 
-**Não é necessário instalar Python, Node.js, pnpm ou qualquer outra dependência localmente.**
+**Não é necessário instalar Python, Node.js, pnpm ou qualquer outra dependência localmente.** As imagens usam Python 3.14, Node 26 (LTS) e pnpm 12.30.1 (versão fixada no `Dockerfile` e no `packageManager` do `package.json`). Para rodar o frontend fora do Docker, use Node 22 ou superior e pnpm 12 (`npx pnpm@12.30.1 ...`).
 
 ## Uso
 
@@ -50,10 +57,10 @@ Execute a aplicação completa com Docker Compose:
 
 ```bash
 # Build e start dos serviços
-docker-compose up --build
+docker compose up --build
 
 # Ou apenas start (se já buildou antes)
-docker-compose up
+docker compose up
 ```
 
 **Como funciona:**
@@ -63,6 +70,8 @@ docker-compose up
 - Código é montado como volume para hot reload (alterações são refletidas automaticamente)
 - Backend Django na porta 8000
 - Frontend Next.js na porta 3000
+- As portas são publicadas apenas em `127.0.0.1`: a API não tem autenticação e foi pensada para uso local single-user. Não exponha na rede sem colocar autenticação na frente
+- `node_modules` e `.next` do frontend ficam em volumes anônimos do container; o `node_modules` do host não é usado
 
 **Acesse:** http://localhost:3000
 
@@ -70,10 +79,10 @@ docker-compose up
 
 ```bash
 # Apenas backend (porta 8000)
-docker-compose up --build backend
+docker compose up --build backend
 
 # Apenas frontend (backend precisa estar rodando separadamente para a API funcionar)
-docker-compose up --build frontend
+docker compose up --build frontend
 ```
 
 ### Comandos Úteis
@@ -82,70 +91,70 @@ docker-compose up --build frontend
 
 ```bash
 # Parar os serviços
-docker-compose down
+docker compose down
 
-# Parar e remover volumes (limpar banco de dados)
-docker-compose down -v
+# Parar e remover volumes anônimos (node_modules/.next do frontend; NÃO apaga o banco)
+docker compose down -v
 
 # Rebuild completo sem cache
-docker-compose build --no-cache
+docker compose build --no-cache
 
 # Ver logs
-docker-compose logs -f
+docker compose logs -f
 
 # Ver logs de um serviço específico
-docker-compose logs -f backend
-docker-compose logs -f frontend
+docker compose logs -f backend
+docker compose logs -f frontend
 ```
 
 #### Backend Django (via Docker)
 
 ```bash
 # Criar migrações (se mudar models)
-docker-compose exec backend python manage.py makemigrations
+docker compose exec backend python manage.py makemigrations
 
 # Aplicar migrações
-docker-compose exec backend python manage.py migrate
+docker compose exec backend python manage.py migrate
 
 # Criar superusuário (para admin)
-docker-compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py createsuperuser
 
 # Acessar admin
 # http://localhost:8000/admin
 
 # Shell do Django
-docker-compose exec backend python manage.py shell
+docker compose exec backend python manage.py shell
 
 # Executar comando genérico
-docker-compose exec backend python manage.py <comando>
+docker compose exec backend python manage.py <comando>
 ```
 
 #### Frontend Next.js (via Docker)
 
 ```bash
-# Rodar dev (já está rodando via docker-compose)
-docker-compose exec frontend pnpm run dev
+# Rodar dev (já está rodando via docker compose)
+docker compose exec frontend pnpm run dev
 
 # Build de produção
-docker-compose exec frontend pnpm run build
+docker compose exec frontend pnpm run build
 
 # Executar comando genérico
-docker-compose exec frontend pnpm <comando>
+docker compose exec frontend pnpm <comando>
 ```
 
-**Nota:** Se o container não estiver rodando, use `docker-compose run --rm frontend` ao invés de `docker-compose exec frontend`.
+**Nota:** Se o container não estiver rodando, use `docker compose run --rm frontend` ao invés de `docker compose exec frontend`.
 
 ### Qualidade de Código (Frontend)
 
 ```bash
 # Executar lint (ESLint)
-docker-compose exec frontend pnpm run lint
+docker compose exec frontend pnpm run lint
 
 # Checagem TypeScript (sem emitir arquivos)
-docker-compose exec frontend pnpm exec tsc --noEmit
+docker compose exec frontend pnpm exec tsc --noEmit
 
 # Executar lint e checagem TypeScript em sequência
-docker-compose exec frontend sh -c "pnpm run lint && pnpm exec tsc --noEmit"
+docker compose exec frontend sh -c "pnpm run lint && pnpm exec tsc --noEmit"
 ```
 
 ## API Endpoints
@@ -184,30 +193,38 @@ docker-compose exec frontend sh -c "pnpm run lint && pnpm exec tsc --noEmit"
 
 ```bash
 # Executar todos os testes
-docker-compose exec backend pytest jobs/tests/ -v
+docker compose exec backend pytest jobs/tests/ -v
 
 # Executar com coverage
-docker-compose exec backend pytest jobs/tests/ --cov=jobs --cov-report=html
+docker compose exec backend pytest jobs/tests/ --cov=jobs --cov-report=html
 
 # Executar testes específicos
-docker-compose exec backend pytest jobs/tests/test_utils.py -v
-docker-compose exec backend pytest jobs/tests/test_services.py -v
+docker compose exec backend pytest jobs/tests/test_utils.py -v
+docker compose exec backend pytest jobs/tests/test_services.py -v
+```
+
+### Package scraper (fora do Docker)
+
+```bash
+cd packages/scraper
+pip install -e ".[dev]"
+pytest
 ```
 
 ### Frontend (via Docker)
 
 ```bash
 # Executar testes
-docker-compose exec frontend pnpm test
+docker compose exec frontend pnpm test
 
 # Testes em modo watch
-docker-compose exec frontend pnpm run test:watch
+docker compose exec frontend pnpm run test:watch
 
 # Coverage
-docker-compose exec frontend pnpm run test:coverage
+docker compose exec frontend pnpm run test:coverage
 ```
 
-**Nota:** Se o container não estiver rodando, use `docker-compose run --rm frontend` ao invés de `docker-compose exec frontend`.
+**Nota:** Se o container não estiver rodando, use `docker compose run --rm frontend` ao invés de `docker compose exec frontend`.
 
 ## Migrations (Banco de Dados)
 
@@ -218,7 +235,7 @@ As migrations são versionadas no repositório em `apps/api/jobs/migrations/`.
 As migrations são aplicadas automaticamente ao iniciar o container. Para aplicar manualmente:
 
 ```bash
-docker-compose exec backend python manage.py migrate
+docker compose exec backend python manage.py migrate
 ```
 
 ### Criar novas migrations
@@ -226,17 +243,17 @@ docker-compose exec backend python manage.py migrate
 Após alterar os models em `apps/api/jobs/models.py`:
 
 ```bash
-docker-compose exec backend python manage.py makemigrations
+docker compose exec backend python manage.py makemigrations
 ```
 
 ### Verificar status das migrations
 
 ```bash
 # Ver quais migrations foram aplicadas
-docker-compose exec backend python manage.py showmigrations
+docker compose exec backend python manage.py showmigrations
 
 # Verificar se há migrations pendentes de criação
-docker-compose exec backend python manage.py makemigrations --check --dry-run
+docker compose exec backend python manage.py makemigrations --check --dry-run
 ```
 
 ### Boas práticas
@@ -294,7 +311,7 @@ O package scraper (`packages/scraper`) é instalado automaticamente no backend e
 
 1. Edite os arquivos em `packages/scraper/gupy_scraper/`
 2. As alterações são refletidas automaticamente via hot reload (volume montado)
-3. Se necessário, reinicie o container: `docker-compose restart backend`
+3. Se necessário, reinicie o container: `docker compose restart backend`
 
 ### Adicionar Nova Funcionalidade ao Scraper
 
@@ -307,55 +324,59 @@ O package scraper (`packages/scraper`) é instalado automaticamente no backend e
 ### Backend não inicia
 
 - Verifique se Docker está rodando
-- Verifique logs: `docker-compose logs backend`
+- Verifique logs: `docker compose logs backend`
 - Verifique se a porta 8000 está livre
-- Tente rebuild: `docker-compose build --no-cache backend`
+- Tente rebuild: `docker compose build --no-cache backend`
 
 ### Frontend não conecta ao backend
 
-- Certifique-se que o backend está rodando: `docker-compose ps`
-- Verifique logs do backend: `docker-compose logs backend`
+- Certifique-se que o backend está rodando: `docker compose ps`
+- Verifique logs do backend: `docker compose logs backend`
 - Verifique CORS no `apps/api/scraper/settings.py`
 - Verifique se `NEXT_PUBLIC_API_URL` está correto no `docker-compose.yml`
 
 ### Erro de migrações
 
 ```bash
-# Resetar banco (CUIDADO: apaga dados)
-docker-compose down -v
-docker-compose up --build
+# Resetar banco (CUIDADO: apaga todos os dados)
+docker compose down
+rm apps/api/db.sqlite3*
+docker compose up --build
 ```
 
 ### Problemas com Docker
 
 ```bash
 # Rebuild completo sem cache
-docker-compose build --no-cache
-docker-compose up
+docker compose build --no-cache
+docker compose up
 
-# Limpar containers e volumes
-docker-compose down -v
+# Limpar containers e volumes anônimos
+docker compose down -v
 
 # Ver logs detalhados
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ### Package Scraper não é encontrado
 
 - Verifique se o volume está montado corretamente no `docker-compose.yml`
-- Verifique se o package está sendo instalado no Dockerfile: `pip install -e /app/packages/scraper`
-- Rebuild o backend: `docker-compose build --no-cache backend`
+- Verifique se o package está sendo instalado no Dockerfile: `pip install -e /opt/scraper`
+- Rebuild o backend: `docker compose build --no-cache backend`
 
 ## Notas Importantes
 
 - Vagas duplicadas são evitadas através de unique constraint em `job_id`
 - Soft delete: vagas excluídas têm `deleted_at` preenchido
 - Vagas vistas têm `viewed_at` preenchido
-- A lógica de scraping está centralizada em `jobs/services.py`
+- A lógica de scraping está centralizada em `packages/scraper/gupy_scraper/` (`api_client.py` e `services.py`)
+- A API da Gupy (`portal.gupy.io/api/job-search/jobs`) limita a janela de resultados a 10.000 por palavra-chave e aceita no máximo 100 vagas por página; o scraper pagina automaticamente
+- O filtro de país é ignorado pela API da Gupy atualmente
+- O estado deve ser informado pelo nome completo (ex.: `São Paulo`), não pela sigla
 
 ## Links Úteis
 
-- API Gupy: https://employability-portal.gupy.io/api/v1/jobs
+- API Gupy: https://portal.gupy.io/api/job-search/jobs
 - Docs Gupy: https://developers.gupy.io/reference/authentication
 
 ## Contribuições

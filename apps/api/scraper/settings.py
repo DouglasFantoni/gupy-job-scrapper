@@ -11,21 +11,26 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# DJANGO_DEBUG tem prioridade; DEBUG continua aceito por compatibilidade
-DEBUG = os.getenv('DJANGO_DEBUG', os.getenv('DEBUG', 'True')).strip().lower() in ('1', 'true', 'yes')
+TRUTHY = ('1', 'true', 'yes', 'on')
+DEFAULT_ALLOWED_HOSTS = 'localhost,127.0.0.1'
+
+
+def env_list(name, default):
+    """Lista separada por vírgula; variável ausente ou vazia usa o padrão."""
+    value = os.getenv(name, '').strip() or default
+    return [item.strip() for item in value.split(',') if item.strip()]
+
+
+# DJANGO_DEBUG tem prioridade; DEBUG continua aceito por compatibilidade.
+# Aceita 1/true/yes/on (sem diferenciar maiúsculas); qualquer outro valor desliga.
+DEBUG = (os.getenv('DJANGO_DEBUG') or os.getenv('DEBUG') or 'True').strip().lower() in TRUTHY
 
 SECRET_KEY = os.getenv('SECRET_KEY') or ('django-insecure-dev-key-change-in-production' if DEBUG else None)
 if not SECRET_KEY:
     raise ImproperlyConfigured('SECRET_KEY é obrigatório quando DEBUG=False')
 
-if DEBUG:
-    ALLOWED_HOSTS = ['*']
-else:
-    ALLOWED_HOSTS = [
-        host.strip()
-        for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
-        if host.strip()
-    ]
+# ALLOWED_HOSTS= vazio no .env viraria [] e toda requisição daria 400
+ALLOWED_HOSTS = ['*'] if DEBUG else env_list('ALLOWED_HOSTS', DEFAULT_ALLOWED_HOSTS)
 
 INSTALLED_APPS = [
     'django.contrib.admin',

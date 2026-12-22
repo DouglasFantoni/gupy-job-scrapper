@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API (Django, Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    env:
+      SECRET_KEY: ci-only-secret-key
+      DJANGO_DEBUG: "True"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            apps/api/requirements.txt
+            packages/scraper/pyproject.toml
+      - name: Instalar dependências
+        run: |
+          pip install -e packages/scraper
+          pip install -r apps/api/requirements.txt
+      - name: Django check
+        working-directory: apps/api
+        run: python manage.py check
+      - name: Migrations em dia
+        working-directory: apps/api
+        run: python manage.py makemigrations --check --dry-run
+      - name: Testes
+        working-directory: apps/api
+        run: pytest
+
+  scraper:
+    name: Scraper (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: packages/scraper/pyproject.toml
+      - name: Instalar dependências
+        run: pip install -e "packages/scraper[dev]"
+      - name: Testes
+        working-directory: packages/scraper
+        run: pytest tests
+
+  frontend:
+    name: Frontend (Node 26)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+      # A versão do pnpm vem do campo packageManager do package.json
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: apps/frontend/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+      - name: Testes
+        run: pnpm exec jest --ci
+      - name: Lint
+        run: pnpm run lint
+      - name: Build
+        run: pnpm run build

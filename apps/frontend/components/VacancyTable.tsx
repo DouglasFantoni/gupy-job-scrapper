@@ -1,7 +1,7 @@
 'use client';
 
 import { Vacancy } from '@/lib/types';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatScore } from '@/lib/utils';
 
 interface VacancyTableProps {
   vacancies: Vacancy[];
@@ -12,6 +12,21 @@ interface VacancyTableProps {
   onView: (vacancyId: number) => void;
   onDelete: (vacancyId: number) => void;
   onShowDetails: (vacancy: Vacancy) => void;
+  showScores?: boolean;
+}
+
+function scoreColor(score?: number | null): string {
+  if (typeof score !== 'number') return 'text-gray-400';
+  if (score >= 70) return 'text-green-700';
+  if (score >= 40) return 'text-yellow-700';
+  return 'text-red-700';
+}
+
+function scoreTitle(vacancy: Vacancy): string {
+  const parts: string[] = [];
+  if (vacancy.matched_keywords?.length) parts.push(`Tem: ${vacancy.matched_keywords.join(', ')}`);
+  if (vacancy.penalized_keywords?.length) parts.push(`Pesa contra: ${vacancy.penalized_keywords.join(', ')}`);
+  return parts.join(' | ') || 'Nenhum termo da stack encontrado';
 }
 
 export default function VacancyTable({ 
@@ -22,7 +37,8 @@ export default function VacancyTable({
   onSelectAll,
   onView,
   onDelete,
-  onShowDetails
+  onShowDetails,
+  showScores = false
 }: VacancyTableProps) {
   return (
     <table className="divide-y divide-gray-200 w-full" style={{ minWidth: '600px' }}>
@@ -40,6 +56,11 @@ export default function VacancyTable({
           <th className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
             Título da Vaga
           </th>
+          {showScores && (
+            <th className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              Aderência
+            </th>
+          )}
           <th className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
             Empresa
           </th>
@@ -86,6 +107,16 @@ export default function VacancyTable({
                   {vacancy.name}
                 </a>
               </td>
+              {showScores && (
+                <td className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 lg:py-4 whitespace-nowrap">
+                  <span
+                    className={`text-xs sm:text-sm font-semibold ${scoreColor(vacancy.score)}`}
+                    title={scoreTitle(vacancy)}
+                  >
+                    {formatScore(vacancy.score)}
+                  </span>
+                </td>
+              )}
               <td className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 lg:py-4 whitespace-nowrap">
                 <div className="text-xs sm:text-sm text-gray-500">
                   {vacancy.career_page_name || 'N/A'}
@@ -98,7 +129,7 @@ export default function VacancyTable({
               </td>
               <td className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 lg:py-4 whitespace-nowrap hidden sm:table-cell">
                 <div className="text-xs sm:text-sm text-gray-500">
-                  {vacancy.type || 'N/A'}
+                  {vacancy.type_display || vacancy.type || 'N/A'}
                 </div>
               </td>
               <td className="px-2 sm:px-3 lg:px-6 py-2 sm:py-3 lg:py-4 whitespace-nowrap hidden lg:table-cell">

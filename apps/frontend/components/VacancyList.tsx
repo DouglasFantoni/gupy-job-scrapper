@@ -1,7 +1,7 @@
 'use client';
 
 import { Vacancy } from '@/lib/types';
-import { ensureArray } from '@/lib/utils';
+import { ensureArray, hasScores, sortVacancies, type VacancySortMode } from '@/lib/utils';
 import { useCallback, useMemo, useState } from 'react';
 import VacancyDetailsModal from './VacancyDetailsModal';
 import VacancyTable from './VacancyTable';
@@ -29,14 +29,19 @@ export default function VacancyList({
   
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedVacancyIds, setSelectedVacancyIds] = useState<Set<number>>(new Set());
+  const [sortMode, setSortMode] = useState<VacancySortMode>('score');
+  
+  const showScores = useMemo(() => hasScores(safeVacancies), [safeVacancies]);
   
   const filteredVacancies = useMemo(() => {
+    // Sem nota (config sem stack desejada) a ordem por aderência cai na de data
+    const sorted = sortVacancies(safeVacancies, showScores ? sortMode : 'recent');
     if (!searchTerm.trim()) {
-      return safeVacancies;
+      return sorted;
     }
     
     const term = searchTerm.toLowerCase().trim();
-    return safeVacancies.filter((vacancy: Vacancy) => {
+    return sorted.filter((vacancy: Vacancy) => {
       const name = (vacancy.name || '').toLowerCase();
       const company = (vacancy.career_page_name || '').toLowerCase();
       const city = (vacancy.city || '').toLowerCase();
@@ -45,7 +50,7 @@ export default function VacancyList({
              company.includes(term) || 
              city.includes(term)
     });
-  }, [safeVacancies, searchTerm]);
+  }, [safeVacancies, searchTerm, sortMode, showScores]);
   
   const unviewedVacancies = useMemo(() => {
     return filteredVacancies.filter((v: Vacancy) => !v.is_viewed);
@@ -152,7 +157,18 @@ export default function VacancyList({
               </span>
             )}
           </div>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex gap-2 flex-wrap items-center">
+            {showScores && (
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as VacancySortMode)}
+                className="px-2 py-1.5 sm:py-2 border border-gray-300 rounded-md bg-white text-xs sm:text-sm"
+                aria-label="Ordenar vagas"
+              >
+                <option value="score">Maior aderência</option>
+                <option value="recent">Mais recentes</option>
+              </select>
+            )}
             <button
               onClick={handleSelectAll}
               className="bg-blue-600 text-white px-2 sm:px-3 lg:px-4 py-1.5 sm:py-2 rounded-md hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 text-xs sm:text-sm whitespace-nowrap"
@@ -195,6 +211,7 @@ export default function VacancyList({
             onView={onView}
             onDelete={onDelete}
             onShowDetails={handleShowDetails}
+            showScores={showScores}
           />
         )}
       </div>

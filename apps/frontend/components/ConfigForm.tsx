@@ -25,6 +25,8 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
   const [state, setState] = useState('');
   const [country, setCountry] = useState('');
   const [jobTypes, setJobTypes] = useState<string[]>([]);
+  const [preferredKeywords, setPreferredKeywords] = useState('');
+  const [penaltyKeywords, setPenaltyKeywords] = useState('');
 
 
   // Verificar se o formulário foi modificado em relação à configuração inicial
@@ -53,6 +55,10 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
     const initialCountry = (initialConfig.country || '').trim();
     const currentJobTypes = jobTypes;
     const initialJobTypes = initialConfig.job_types || [];
+    const currentPreferredKeywords = normalizeKeywords(preferredKeywords);
+    const initialPreferredKeywords = normalizeKeywords(initialConfig.preferred_keywords);
+    const currentPenaltyKeywords = normalizeKeywords(penaltyKeywords);
+    const initialPenaltyKeywords = normalizeKeywords(initialConfig.penalty_keywords);
 
     return (
       currentName !== initialName ||
@@ -63,9 +69,11 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
       !arraysEqual(currentExcludeKeywords, initialExcludeKeywords) ||
       currentState !== initialState ||
       currentCountry !== initialCountry ||
-      !arraysEqual(currentJobTypes, initialJobTypes)
+      !arraysEqual(currentJobTypes, initialJobTypes) ||
+      !arraysEqual(currentPreferredKeywords, initialPreferredKeywords) ||
+      !arraysEqual(currentPenaltyKeywords, initialPenaltyKeywords)
     );
-  }, [searchName, titleKeywords, dateStart, descriptionKeywords, workplaceTypes, excludeKeywords, state, country, jobTypes, initialConfig]);
+  }, [searchName, titleKeywords, dateStart, descriptionKeywords, workplaceTypes, excludeKeywords, state, country, jobTypes, preferredKeywords, penaltyKeywords, initialConfig]);
 
   // Função para limpar o formulário
   const clearForm = () => {
@@ -78,6 +86,8 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
     setState('');
     setCountry('');
     setJobTypes([]);
+    setPreferredKeywords('');
+    setPenaltyKeywords('');
     // Resetar a configuração selecionada no componente pai
     if (onClear) {
       onClear();
@@ -96,6 +106,8 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
       setState(initialConfig.state || '');
       setCountry(initialConfig.country || '');
       setJobTypes(initialConfig.job_types || []);
+      setPreferredKeywords(joinArray(initialConfig.preferred_keywords));
+      setPenaltyKeywords(joinArray(initialConfig.penalty_keywords));
     }
     // Não limpar automaticamente quando initialConfig é null/undefined
     // para permitir que o usuário edite sem perder dados enquanto carrega
@@ -125,6 +137,8 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
       state: state.trim() || '',
       country: country.trim() || '',
       job_types: jobTypes,
+      preferred_keywords: parseKeywords(preferredKeywords),
+      penalty_keywords: parseKeywords(penaltyKeywords),
     };
 
     if (onSaveNew) {
@@ -148,6 +162,8 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
       state: state.trim() || '',
       country: country.trim() || '',
       job_types: jobTypes,
+      preferred_keywords: parseKeywords(preferredKeywords),
+      penalty_keywords: parseKeywords(penaltyKeywords),
     };
 
     if (onUpdate) {
@@ -308,6 +324,38 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
             </label>
           ))}
         </div>
+      </div>
+
+      <div>
+        <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+          Stack Desejada (opcional, separada por vírgula)
+        </label>
+        <textarea
+          value={preferredKeywords}
+          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setPreferredKeywords(e.target.value)}
+          rows={2}
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          placeholder="Ex: react, node, typescript, aws"
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          Cada termo achado no título ou na descrição sobe a nota de aderência da vaga.
+        </p>
+      </div>
+
+      <div>
+        <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">
+          Termos que Reduzem a Aderência (opcional, separados por vírgula)
+        </label>
+        <textarea
+          value={penaltyKeywords}
+          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setPenaltyKeywords(e.target.value)}
+          rows={2}
+          className="w-full px-2 sm:px-3 py-1.5 sm:py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          placeholder="Ex: java, php, presencial"
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          Diferente dos termos de exclusão, a vaga continua na lista, só cai na ordenação.
+        </p>
       </div>
 
       <div className="space-y-2">

@@ -12,6 +12,7 @@ from .models import Config, Search, Vacancy, SearchVacancy
 from .serializers import ConfigSerializer, SearchSerializer, VacancySerializer, VacancyListSerializer
 from gupy_scraper import JobScraperService
 from .utils import parse_keywords, parse_date_from_snapshot
+from .ranking import score_vacancy
 
 logger = logging.getLogger(__name__)
 
@@ -188,9 +189,61 @@ class VacancyViewSet(viewsets.ModelViewSet):
         if exclude_deleted.lower() == 'true':
             queryset = queryset.filter(deleted_at__isnull=True)
         
+        job_types = parse_keywords(self.request.query_params.get('type', ''))
+        if job_types:
+            queryset = queryset.filter(type__in=job_types)
+        
         queryset = queryset.order_by('-published_date')
         
         return queryset.distinct()
+    
+    def _ranking_config(self):
+        """Config da busca pedida em search_id; os termos de ranking vêm dela.
+
+        Usa a config atual (não o snapshot) para que mudar a stack desejada
+        reordene as vagas sem precisar rodar a busca de novo.
+        """
+        search_id = self.request.query_params.get('search_id')
+        if not search_id:
+            return None
+        search = Search.objects.select_related('config').filter(id=search_id).first()
+        return search.config if search else None
+    
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        
+        try:
+            min_score = int(request.query_params['min_score']) if request.query_params.get('min_score') else None
+        except ValueError:
+            return Response(
+                {'error': 'min_score deve ser um número inteiro'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        order_by_score = request.query_params.get('ordering') == 'score'
+        
+        rankings = {}
+        config = self._ranking_config()
+        if config and (config.preferred_keywords or config.penalty_keywords):
+            vacancies = list(queryset)
+            rankings = {
+                v.id: score_vacancy(v.name, v.description, config.preferred_keywords, config.penalty_keywords)
+                for v in vacancies
+            }
+            if min_score is not None:
+                vacancies = [v for v in vacancies if rankings[v.id]['score'] >= min_score]
+            if order_by_score:
+                # sort estável: empates continuam do mais recente para o mais antigo
+                vacancies.sort(key=lambda v: rankings[v.id]['score'], reverse=True)
+            queryset = vacancies
+        
+        context = self.get_serializer_context()
+        context['rankings'] = rankings
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True, context=context)
+            return self.get_paginated_response(serializer.data)
+        serializer = self.get_serializer(queryset, many=True, context=context)
+        return Response(serializer.data)
     
     def create(self, request, *args, **kwargs):
         return Response(

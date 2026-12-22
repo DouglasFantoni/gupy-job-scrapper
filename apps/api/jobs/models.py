@@ -44,6 +44,16 @@ class Config(models.Model):
         default=list,
         help_text="Tipos de vaga: vacancy_type_effective, vacancy_type_internship, vacancy_type_temporary, vacancy_type_talent_pool, vacancy_legal_entity"
     )
+    preferred_keywords = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Stack desejada: cada termo achado na vaga aumenta a nota de aderência"
+    )
+    penalty_keywords = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Termos que diminuem a nota de aderência sem excluir a vaga"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useConfig } from '@/hooks/useConfig';
+import { useConfigActions } from '@/hooks/useConfig';
 import { getLatestSearchByConfig } from '@/lib/api';
 import { Config } from '@/lib/types';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ export default function SearchConfigTabs({
   selectedConfig,
   onConfigSaved,
 }: SearchConfigTabsProps) {
-  const { isSaving, save: saveConfig, update: updateConfig } = useConfig();
+  const { isSaving, save: saveConfig, update: updateConfig } = useConfigActions();
   const [activeTab, setActiveTab] = useState<'saved' | 'search'>('search');
   const [showUpdateConfirmModal, setShowUpdateConfirmModal] = useState(false);
   const [pendingUpdateData, setPendingUpdateData] = useState<Omit<Config, 'id' | 'created_at' | 'updated_at'> | null>(null);

@@ -3,6 +3,7 @@
 import { formatDescription } from '@/lib/textHelpers';
 import { Vacancy } from '@/lib/types';
 import { formatDate, joinArray } from '@/lib/utils';
+import { useEffect, useId, useRef } from 'react';
 import CopyButton from './CopyButton';
 
 interface VacancyDetailsModalProps {
@@ -13,7 +14,30 @@ interface VacancyDetailsModalProps {
 }
 
 export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords = [] }: VacancyDetailsModalProps) {
-  if (!isOpen || !vacancy) return null;
+  const titleId = useId();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const open = isOpen && vacancy !== null;
+
+  // O foco vai para o botão de fechar e volta para quem abriu o modal.
+  useEffect(() => {
+    if (!open) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+    return () => {
+      previouslyFocused?.focus?.();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [open, onClose]);
+
+  if (!open) return null;
 
 
   return (
@@ -21,17 +45,21 @@ export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords
       <div
         className="fixed inset-0 bg-black/50 z-40 transition-opacity"
         onClick={onClose}
+        aria-hidden="true"
       />
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pb-4 sm:pb-8" style={{ pointerEvents: 'none' }}>
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
           className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[85vh] flex flex-col"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
           style={{ pointerEvents: 'auto' }}
         >
           <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 flex justify-between items-start shrink-0">
             <div className="flex-1 pr-4">
-              <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-1 text-center">
+              <h3 id={titleId} className="text-lg sm:text-xl font-bold text-gray-900 mb-1 text-center">
                 {vacancy.name}
               </h3>
               <div className="text-sm text-gray-600 space-y-1">
@@ -69,6 +97,8 @@ export default function VacancyDetailsModal({ vacancy, isOpen, onClose, keywords
               </div>
             </div>
             <button
+              ref={closeButtonRef}
+              type="button"
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 focus:outline-hidden focus:ring-2 focus:ring-gray-500 rounded-sm p-1 shrink-0"
               aria-label="Fechar"

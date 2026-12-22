@@ -2,75 +2,75 @@
 
 import { getLatestConfig, saveConfig, updateConfig } from '@/lib/api';
 import { Config } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
-export function useConfig() {
+type ConfigData = Omit<Config, 'id' | 'created_at' | 'updated_at'>;
+
+/**
+ * Carrega a configuração mais recente uma única vez (usada para abrir a última busca).
+ */
+export function useLatestConfig() {
   const [config, setConfig] = useState<Config | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    const fetchConfig = async () => {
-      try {
-        setIsLoading(true);
-        const data = await getLatestConfig();
-        setConfig(data);
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error('Erro ao buscar configuração');
-        setError(error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    let cancelled = false;
 
-    fetchConfig();
+    getLatestConfig()
+      .then((data) => {
+        if (!cancelled) setConfig(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err : new Error('Erro ao buscar configuração'));
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const save = async (configData: Omit<Config, 'id' | 'created_at' | 'updated_at'>) => {
+  return { config, isLoading, error };
+}
+
+/**
+ * Salvar e atualizar configurações. Não busca nada ao montar: antes, cada
+ * componente que usava o hook disparava um GET da configuração mais recente.
+ */
+export function useConfigActions() {
+  const [isSaving, setIsSaving] = useState(false);
+
+  const save = useCallback(async (configData: ConfigData) => {
     try {
       setIsSaving(true);
-      setError(null);
       const saved = await saveConfig(configData);
-      setConfig(saved);
       toast.success('Configuração salva com sucesso!');
       return saved;
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('Erro ao salvar configuração');
-      setError(error);
       toast.error('Erro ao salvar configuração. Tente novamente.');
-      throw error;
+      throw err instanceof Error ? err : new Error('Erro ao salvar configuração');
     } finally {
       setIsSaving(false);
     }
-  };
+  }, []);
 
-  const update = async (configId: number, configData: Omit<Config, 'id' | 'created_at' | 'updated_at'>) => {
+  const update = useCallback(async (configId: number, configData: ConfigData) => {
     try {
       setIsSaving(true);
-      setError(null);
       const updated = await updateConfig(configId, configData);
-      setConfig(updated);
       toast.success('Configuração atualizada com sucesso!');
       return updated;
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('Erro ao atualizar configuração');
-      setError(error);
       toast.error('Erro ao atualizar configuração. Tente novamente.');
-      throw error;
+      throw err instanceof Error ? err : new Error('Erro ao atualizar configuração');
     } finally {
       setIsSaving(false);
     }
-  };
+  }, []);
 
-  return {
-    config,
-    isLoading,
-    isSaving,
-    error,
-    save,
-    update,
-  };
+  return { isSaving, save, update };
 }
-

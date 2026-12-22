@@ -103,4 +103,32 @@ describe('useVacancies', () => {
     act(() => result.current.refresh());
     await waitFor(() => expect(mockGetVacancies).toHaveBeenCalledTimes(2));
   });
+
+  it('changing sortMode refetches and ignores the stale response', async () => {
+    let resolveRecent: (value: unknown) => void = () => {};
+    mockGetVacancies.mockImplementation((_id: number, _all: boolean, ordering?: string) =>
+      ordering === 'score'
+        ? Promise.resolve([{ id: 9 }])
+        : new Promise((resolve) => {
+            resolveRecent = resolve;
+          })
+    );
+
+    const { result, rerender } = renderHook(({ sort }) => useVacancies(10, sort), {
+      initialProps: { sort: 'recent' as 'recent' | 'score' },
+    });
+    expect(result.current.isLoading).toBe(true);
+
+    rerender({ sort: 'score' });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockGetVacancies).toHaveBeenLastCalledWith(10, true, 'score');
+    expect(result.current.vacancies.map((v) => v.id)).toEqual([9]);
+
+    // a resposta da ordenação anterior chega depois e é descartada
+    await act(async () => {
+      resolveRecent([{ id: 1 }, { id: 2 }]);
+    });
+    expect(result.current.vacancies.map((v) => v.id)).toEqual([9]);
+    expect(result.current.isLoading).toBe(false);
+  });
 });

@@ -59,3 +59,21 @@ describe('VacancyList selection', () => {
     expect(screen.queryByText(/Excluir Selecionadas/)).not.toBeInTheDocument();
   });
 });
+
+describe('VacancyList details modal', () => {
+  it('opens as an accessible dialog, focuses close and closes on Escape', () => {
+    setup([make(1)]);
+    const trigger = screen.getByText('Detalhes');
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole('dialog', { name: 'Vaga 1' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByLabelText('Fechar')).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+});
+

@@ -4,7 +4,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import SearchConfigTabs from '@/components/SearchConfigTabs';
 import SkeletonLoader from '@/components/SkeletonLoader';
 import VacancyList from '@/components/VacancyList';
-import { useConfig } from '@/hooks/useConfig';
+import { useLatestConfig } from '@/hooks/useConfig';
 import { useSearchStatus } from '@/hooks/useSearchStatus';
 import { useVacancies } from '@/hooks/useVacancies';
 import { getLatestSearchByConfig, startSearch } from '@/lib/api';
@@ -17,20 +17,22 @@ export default function Home() {
   const [currentSearchId, setCurrentSearchId] = useState<number | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<Config | null>(null);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
-  const { config: latestConfig } = useConfig();
+  const { config: latestConfig } = useLatestConfig();
 
   const { search, isLoading: searchLoading, hasError: statusError, retry: retryStatus, isRunning, isCompleted } = useSearchStatus(
     currentSearchId,
     currentSearchId !== null
   );
   const [sortMode, setSortMode] = useState<VacancySortMode>('score');
-  const { vacancies, isLoading: vacanciesLoading, markViewed, deleteVacancy, deleteMany, refresh } = useVacancies(
+  const { vacancies, isLoading: vacanciesLoading, error: vacanciesError, markViewed, deleteVacancy, deleteMany, refresh } = useVacancies(
     currentSearchId,
     sortMode
   );
   
   const lastToastStatusRef = useRef<string | null>(null);
-  const hasFetchedOnCompleteRef = useRef<number | null>(null);
+  // Busca que vimos em andamento: só ela precisa recarregar as vagas ao concluir.
+  // Uma busca que já chega concluída foi carregada pelo próprio useVacancies.
+  const runningSearchRef = useRef<number | null>(null);
   const hasLoadedInitialSearchRef = useRef<boolean>(false);
 
   const handleLoadSearch = (config: Config | null, searchId?: number) => {
@@ -147,12 +149,22 @@ export default function Home() {
     return uniqueKeywords;
   }, [configSnapshot, selectedConfig]);
 
+  // Declarado antes dos efeitos que dependem dele: os efeitos rodam na ordem
+  // em que aparecem, então a troca de busca zera os refs antes de serem lidos.
   useEffect(() => {
-    if (isCompleted && currentSearchId && hasFetchedOnCompleteRef.current !== currentSearchId) {
-      hasFetchedOnCompleteRef.current = currentSearchId;
+    lastToastStatusRef.current = null;
+    runningSearchRef.current = null;
+  }, [currentSearchId]);
+
+  useEffect(() => {
+    if (!currentSearchId) return;
+    if (isRunning) {
+      runningSearchRef.current = currentSearchId;
+    } else if (isCompleted && runningSearchRef.current === currentSearchId) {
+      runningSearchRef.current = null;
       refresh();
     }
-  }, [isCompleted, currentSearchId, refresh]);
+  }, [isRunning, isCompleted, currentSearchId, refresh]);
 
   useEffect(() => {
     if (!search || !currentSearchId) return;
@@ -175,11 +187,6 @@ export default function Home() {
       lastToastStatusRef.current = statusKey;
     }
   }, [search, currentSearchId]);
-
-  useEffect(() => {
-    lastToastStatusRef.current = null;
-    hasFetchedOnCompleteRef.current = null;
-  }, [currentSearchId]);
 
   useEffect(() => {
     if (hasLoadedInitialSearchRef.current || !latestConfig?.id) {
@@ -241,11 +248,23 @@ export default function Home() {
                 </button>
               </div>
             )}
+            {vacanciesError && !showSkeleton && (
+              <div role="alert" className="mb-2 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-900 shrink-0">
+                <span>Não foi possível carregar as vagas.</span>
+                <button
+                  onClick={refresh}
+                  className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            )}
             <div className="flex-1 overflow-hidden">
               {showSkeleton ? (
                 <SkeletonLoader />
               ) : (
                 <VacancyList
+                  key={currentSearchId ?? 'none'}
                   vacancies={vacancies}
                   onView={handleViewVacancy}
                   onDelete={handleDeleteVacancy}

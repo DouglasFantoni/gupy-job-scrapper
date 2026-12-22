@@ -25,6 +25,10 @@ const REGEX_HTML_TAG = /<[^>]+>/g;
 const REGEX_PUNCTUATION_ONLY = /^[.!?]$/;
 const REGEX_SENTENCE_SPLIT = /([.!?])\s+(?=[A-Z])/;
 const REGEX_SENTENCE_SPLIT_LOOSE = /([.!?])\s+/;
+const REGEX_WORD_CHAR = /[\p{L}\p{N}_]/u;
+const REGEX_HTML_ENTITY_SOURCE = '&(?:#\\d+|#x[\\da-f]+|[a-z][a-z\\d]*);';
+const WORD_BOUNDARY_BEFORE = '(?<![\\p{L}\\p{N}_])';
+const WORD_BOUNDARY_AFTER = '(?![\\p{L}\\p{N}_])';
 
 // Tipos
 type HTMLPart = { type: 'tag' | 'text'; content: string };
@@ -74,23 +78,34 @@ function splitHTMLParts(html: string): HTMLPart[] {
 export function highlightKeywords(html: string, keywords: string[]): string {
   if (!html || !keywords || keywords.length === 0) return html;
   
-  const escapedKeywords = keywords
-    .map(k => k.trim())
-    .filter(k => k.length > 0)
-    .map(escapeRegex);
+  // O texto chega escapado (& vira &amp;, < vira &lt;), então a palavra-chave é
+  // escapada do mesmo jeito para casar com ele. As mais longas vêm primeiro
+  // ("React Native" antes de "React"). A fronteira de palavra só é exigida no
+  // lado em que a palavra-chave começa/termina com letra ou número: ".NET"
+  // casa dentro de "ASP.NET", mas "java" não casa dentro de "javascript".
+  const patterns = Array.from(new Set(keywords.map(k => k.trim()).filter(k => k.length > 0)))
+    .sort((a, b) => b.length - a.length)
+    .map(keyword => {
+      const escaped = escapeRegex(encodeSpecialChars(keyword));
+      const before = REGEX_WORD_CHAR.test(keyword[0]) ? WORD_BOUNDARY_BEFORE : '';
+      const after = REGEX_WORD_CHAR.test(keyword[keyword.length - 1]) ? WORD_BOUNDARY_AFTER : '';
+      return `${before}${escaped}${after}`;
+    });
   
-  if (escapedKeywords.length === 0) return html;
+  if (patterns.length === 0) return html;
   
   const parts = splitHTMLParts(html);
-  const keywordRegex = new RegExp(`(?<![\\p{L}\\p{N}_])(${escapedKeywords.join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
+  // Uma entidade HTML (&amp;, &lt;...) é consumida inteira quando não faz parte
+  // da palavra-chave, para que "amp" ou "lt" nunca casem dentro dela.
+  const keywordRegex = new RegExp(`(${patterns.join('|')})|${REGEX_HTML_ENTITY_SOURCE}`, 'giu');
   
   const highlightedParts = parts.map(part => {
     if (part.type === 'tag') {
       return part.content;
     }
     
-    return part.content.replace(keywordRegex, (match) => {
-      return `<mark class="${MARK_CLASSES}">${match}</mark>`;
+    return part.content.replace(keywordRegex, (match, keyword?: string) => {
+      return keyword ? `<mark class="${MARK_CLASSES}">${match}</mark>` : match;
     });
   });
   

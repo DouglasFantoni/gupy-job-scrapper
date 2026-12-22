@@ -1,5 +1,6 @@
+import time
 import requests
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from typing import List, Dict, Tuple, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import logging
@@ -7,128 +8,104 @@ import logging
 logger = logging.getLogger(__name__)
 
 MAX_WORKERS = 10
+MAX_PAGE_SIZE = 100
+# A API recusa (HTTP 400) janelas com offset + limit > 10000.
+MAX_RESULT_WINDOW = 10_000
+# Só com limit=10 a API devolve o total real em pagination.total
+# (com limit maior ele vem limitado a 100).
+TOTAL_PROBE_LIMIT = 10
+RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
 
 HEADERS = {
     'accept': 'application/json, text/plain, */*',
-    'accept-encoding': 'gzip, deflate, br, zstd',
-    'accept-language': 'en-US,en;q=0.9,pt-BR;q=0.8,pt;q=0.7,es;q=0.6',
-    'connection': 'keep-alive',
-    'host': 'employability-portal.gupy.io',
+    'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8',
     'origin': 'https://portal.gupy.io',
     'referer': 'https://portal.gupy.io/',
-    'sec-ch-ua': '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"',
-    'sec-ch-ua-mobile': '?0',
-    'sec-ch-ua-platform': '"Windows"',
-    'sec-fetch-dest': 'empty',
-    'sec-fetch-mode': 'cors',
-    'sec-fetch-site': 'same-site',
     'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36'
 }
 
-API_BASE_URL = "https://employability-portal.gupy.io/api/v1/jobs"
+API_BASE_URL = "https://portal.gupy.io/api/job-search/jobs"
+
+
+class GupyAPIError(Exception):
+    """Falha ao consultar a API da Gupy."""
 
 
 def build_api_url(
     keyword: str,
     offset: int = 0,
-    limit: int = 100,
+    limit: int = MAX_PAGE_SIZE,
     workplace_types: Optional[List[str]] = None,
     state: Optional[str] = None,
     country: Optional[str] = None,
     job_types: Optional[List[str]] = None
 ) -> str:
-    limit = min(limit, 100)
-    
-    keyword_encoded = quote(keyword)
-    
-    params = [
-        f"jobName={keyword_encoded}",
-        f"offset={offset}",
-        f"limit={limit}"
-    ]
-    
-    if workplace_types and len(workplace_types) > 0:
-        workplace_types_str = ','.join(workplace_types)
-        params.append(f"workplaceTypes={workplace_types_str}")
-    
+    params = {
+        "jobName": keyword,
+        "offset": offset,
+        "limit": min(limit, MAX_PAGE_SIZE),
+    }
+
+    if workplace_types:
+        params["workplaceType"] = ','.join(workplace_types)
+
     if state and state.strip():
-        state_encoded = quote(state.strip())
-        params.append(f"state={state_encoded}")
-    
+        params["state"] = state.strip()
+
+    # A API atual ignora este filtro; mantido por compatibilidade.
     if country and country.strip():
-        country_encoded = quote(country.strip())
-        params.append(f"country={country_encoded}")
-    
-    if job_types and len(job_types) > 0:
-        job_types_str = ','.join(job_types)
-        params.append(f"jobTypes={job_types_str}")
-    
-    url = f"{API_BASE_URL}?{'&'.join(params)}"
-    return url
+        params["country"] = country.strip()
+
+    if job_types:
+        params["type"] = ','.join(job_types)
+
+    return f"{API_BASE_URL}?{urlencode(params, quote_via=quote)}"
+
+
+def _get_json(session: requests.Session, url: str, retries: int = 3, backoff: float = 1.0) -> Dict:
+    """GET com retries (backoff exponencial) para 429/5xx e erros de rede.
+
+    Levanta GupyAPIError quando esgota as tentativas ou em erro não recuperável.
+    """
+    last_exc: Optional[Exception] = None
+
+    for attempt in range(retries):
+        try:
+            response = session.get(url, timeout=30)
+            if response.status_code in RETRY_STATUS_CODES:
+                raise requests.HTTPError(f"HTTP {response.status_code}", response=response)
+            response.raise_for_status()
+            return response.json()
+        except (requests.RequestException, ValueError) as e:
+            last_exc = e
+            status = getattr(getattr(e, 'response', None), 'status_code', None)
+            if status is not None and 400 <= status < 500 and status != 429:
+                break
+            if attempt < retries - 1:
+                time.sleep(backoff * (2 ** attempt))
+
+    raise GupyAPIError(f"Falha ao buscar {url}: {last_exc}") from last_exc
 
 
 def fetch_jobs_from_api(
     keyword: str,
     offset: int = 0,
-    limit: int = 100,
+    limit: int = MAX_PAGE_SIZE,
     workplace_types: Optional[List[str]] = None,
     state: Optional[str] = None,
     country: Optional[str] = None,
     job_types: Optional[List[str]] = None
-) -> Tuple[Optional[List[Dict]], int]:
-    url = build_api_url(keyword, offset, limit, workplace_types, state, country, job_types)
-    
-    try:
-        response = requests.get(url, headers=HEADERS, timeout=30)
-        response.raise_for_status()
-        
-        json_data = response.json()
-        jobs = json_data.get('data', [])
-        pagination = json_data.get('pagination', {})
-        total = pagination.get('total', len(jobs))
-        
-        return jobs, total
-    
-    except requests.exceptions.Timeout:
-        logger.error(f"Timeout ao buscar dados para '{keyword}'")
-        return None, 0
-    except requests.exceptions.HTTPError as e:
-        logger.error(f"Erro HTTP ao buscar dados para '{keyword}': {e}")
-        if hasattr(e, 'response') and hasattr(e.response, 'status_code'):
-            logger.error(f"Status code: {e.response.status_code}")
-        return None, 0
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Erro ao buscar dados para '{keyword}': {e}")
-        return None, 0
-    except ValueError as e:
-        logger.error(f"Erro ao processar JSON para '{keyword}': {e}")
-        return None, 0
-
-
-def _fetch_page(
-    session: requests.Session,
-    keyword: str,
-    offset: int,
-    limit: int,
-    workplace_types: Optional[List[str]],
-    state: Optional[str],
-    country: Optional[str],
-    job_types: Optional[List[str]]
-) -> Tuple[int, Optional[List[Dict]]]:
-    """Busca uma página específica de vagas. Retorna (offset, jobs) para ordenação."""
+) -> Tuple[List[Dict], int]:
+    """Busca uma única página. Levanta GupyAPIError em caso de falha."""
     url = build_api_url(keyword, offset, limit, workplace_types, state, country, job_types)
 
-    try:
-        response = session.get(url, timeout=30)
-        response.raise_for_status()
+    with requests.Session() as session:
+        session.headers.update(HEADERS)
+        json_data = _get_json(session, url)
 
-        json_data = response.json()
-        jobs = json_data.get('data', [])
-        return offset, jobs
-
-    except Exception as e:
-        logger.error(f"Erro ao buscar página offset={offset} para '{keyword}': {e}")
-        return offset, None
+    jobs = json_data.get('data') or []
+    total = (json_data.get('pagination') or {}).get('total', len(jobs))
+    return jobs, total
 
 
 def fetch_all_jobs_from_api(
@@ -137,68 +114,57 @@ def fetch_all_jobs_from_api(
     state: Optional[str] = None,
     country: Optional[str] = None,
     job_types: Optional[List[str]] = None
-) -> Tuple[Optional[List[Dict]], int]:
-    limit = 100
+) -> Tuple[List[Dict], int]:
+    """Busca todas as vagas de uma palavra-chave (até 10000, limite da API).
 
-    first_jobs, total_available = fetch_jobs_from_api(
-        keyword,
-        offset=0,
-        limit=limit,
-        workplace_types=workplace_types,
-        state=state,
-        country=country,
-        job_types=job_types
-    )
+    Descobre o total com uma chamada limit=10 e depois busca páginas de 100
+    em paralelo. Levanta GupyAPIError se qualquer chamada falhar.
+    """
+    filters = (workplace_types, state, country, job_types)
 
-    if first_jobs is None:
-        return None, 0
+    with requests.Session() as session:
+        session.headers.update(HEADERS)
 
-    if len(first_jobs) >= total_available or total_available <= limit:
-        return first_jobs, total_available
+        probe = _get_json(session, build_api_url(keyword, 0, TOTAL_PROBE_LIMIT, *filters))
+        total = int((probe.get('pagination') or {}).get('total') or 0)
 
-    # Calcula os offsets restantes
-    offsets = list(range(limit, total_available, limit))
+        if total == 0:
+            return [], 0
 
-    if not offsets:
-        return first_jobs, total_available
+        capped = min(total, MAX_RESULT_WINDOW)
+        if capped < total:
+            logger.warning(
+                "'%s': %d vagas disponíveis, limitado às primeiras %d pela API",
+                keyword, total, capped
+            )
 
-    logger.info(f"Buscando {len(offsets)} páginas em paralelo para '{keyword}' (total: {total_available} vagas)")
+        offsets = list(range(0, capped, MAX_PAGE_SIZE))
+        logger.info(f"Buscando {len(offsets)} páginas em paralelo para '{keyword}' (total: {total} vagas)")
 
-    session = requests.Session()
-    session.headers.update(HEADERS)
-
-    all_jobs = list(first_jobs)  # Copia a primeira página
-    failed = False
-
-    try:
+        pages: Dict[int, List[Dict]] = {}
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             futures = {
                 executor.submit(
-                    _fetch_page,
+                    _get_json,
                     session,
-                    keyword,
-                    offset,
-                    limit,
-                    workplace_types,
-                    state,
-                    country,
-                    job_types
+                    build_api_url(
+                        keyword, offset, min(MAX_PAGE_SIZE, MAX_RESULT_WINDOW - offset), *filters
+                    )
                 ): offset
                 for offset in offsets
             }
-
             for future in as_completed(futures):
-                offset, jobs = future.result()
+                # GupyAPIError propaga
+                pages[futures[future]] = future.result().get('data') or []
 
-                if jobs is None:
-                    failed = True
-                    break
+    jobs: List[Dict] = []
+    seen = set()
+    for offset in sorted(pages):
+        for job in pages[offset]:
+            job_id = job.get('id')
+            if job_id in seen:
+                continue
+            seen.add(job_id)
+            jobs.append(job)
 
-                all_jobs.extend(jobs)
-    finally:
-        session.close()
-
-    if failed:
-        return None, 0
-
-    return all_jobs, total_available
+    return jobs, total

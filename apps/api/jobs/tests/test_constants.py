@@ -28,10 +28,16 @@ class ConstantsTestCase(TestCase):
             'vacancy_type_internship',
             'vacancy_type_temporary',
             'vacancy_type_talent_pool',
-            'vacancy_legal_entity'
+            'vacancy_legal_entity',
+            'vacancy_type_outsource',
+            'vacancy_type_apprentice',
+            'vacancy_type_associate',
+            'vacancy_type_autonomous',
+            'vacancy_type_summer'
         ]
         for job_type in expected_types:
             self.assertIn(job_type, VALID_JOB_TYPES)
+            self.assertIn(job_type, JOB_TYPE_LABELS)
     
     def test_workplace_type_labels(self):
         """Testa labels de tipos de local de trabalho"""

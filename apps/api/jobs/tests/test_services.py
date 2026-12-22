@@ -300,7 +300,7 @@ class JobScraperServiceTestCase(TestCase):
             'id': '123',
             'publishedDate': '2023-12-01T10:00:00.000Z',
             'description': 'Python developer with Django',
-            'workplaceTypes': ['remote']
+            'workplaceType': 'remote'
         }
         should_save, reason, data = self.service.process_job(job)
         self.assertFalse(should_save)
@@ -312,7 +312,7 @@ class JobScraperServiceTestCase(TestCase):
             'id': '123',
             'publishedDate': '2024-02-01T10:00:00.000Z',
             'description': 'Vaga requer inglês avançado',
-            'workplaceTypes': ['remote']
+            'workplaceType': 'remote'
         }
         should_save, reason, data = self.service.process_job(job)
         self.assertFalse(should_save)
@@ -324,7 +324,7 @@ class JobScraperServiceTestCase(TestCase):
             'id': '123',
             'publishedDate': '2024-02-01T10:00:00.000Z',
             'description': 'Vaga para desenvolvedor',
-            'workplaceTypes': ['remote']
+            'workplaceType': 'remote'
         }
         should_save, reason, data = self.service.process_job(job)
         self.assertFalse(should_save)
@@ -336,7 +336,7 @@ class JobScraperServiceTestCase(TestCase):
             'id': '123',
             'publishedDate': '2024-02-01T10:00:00.000Z',
             'description': 'Python developer with Django',
-            'workplaceTypes': ['on-site']
+            'workplaceType': 'on-site'
         }
         should_save, reason, data = self.service.process_job(job)
         self.assertFalse(should_save)
@@ -351,7 +351,7 @@ class JobScraperServiceTestCase(TestCase):
                 'id': '123',
                 'publishedDate': '2024-02-01T10:00:00.000Z',
                 'description': 'Python developer with Django',
-                'workplaceTypes': ['remote'],
+                'workplaceType': 'remote',
                 'name': 'Python Developer',
                 'companyId': 'comp1',
                 'careerPageName': 'Test Company',

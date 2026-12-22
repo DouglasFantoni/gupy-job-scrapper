@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import toast from 'react-hot-toast';
-import { deleteVacancy, getVacancies } from '@/lib/api';
+import { deleteVacancy, getVacancies, markVacancyViewed } from '@/lib/api';
 import { DELETE_BATCH_SIZE, useVacancies } from '../useVacancies';
 
 jest.mock('@/lib/api');
@@ -8,6 +8,7 @@ jest.mock('react-hot-toast', () => ({ __esModule: true, default: { success: jest
 
 const mockGetVacancies = getVacancies as jest.Mock;
 const mockDeleteVacancy = deleteVacancy as jest.Mock;
+const mockMarkVacancyViewed = markVacancyViewed as jest.Mock;
 
 const vacancies = [{ id: 1 }, { id: 2 }, { id: 3 }];
 
@@ -94,6 +95,33 @@ describe('useVacancies', () => {
     expect(mockDeleteVacancy).toHaveBeenCalledTimes(total);
     expect(maxInFlight).toBeLessThanOrEqual(DELETE_BATCH_SIZE);
     expect(result.current.vacancies).toEqual([]);
+  });
+
+  it('markViewed marks the vacancy without a success toast', async () => {
+    mockMarkVacancyViewed.mockResolvedValue({});
+    const { result } = renderHook(() => useVacancies(10));
+    await waitFor(() => expect(result.current.vacancies).toHaveLength(3));
+
+    await act(async () => {
+      await result.current.markViewed(2);
+    });
+
+    expect(mockMarkVacancyViewed).toHaveBeenCalledWith(2);
+    expect(result.current.vacancies.find((v) => v.id === 2)?.is_viewed).toBe(true);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('markViewed reports an error toast when it fails', async () => {
+    mockMarkVacancyViewed.mockRejectedValue(new Error('fail'));
+    const { result } = renderHook(() => useVacancies(10));
+    await waitFor(() => expect(result.current.vacancies).toHaveLength(3));
+
+    await act(async () => {
+      await result.current.markViewed(2);
+    });
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(result.current.vacancies.find((v) => v.id === 2)?.is_viewed).toBeUndefined();
   });
 
   it('refresh reloads the list', async () => {

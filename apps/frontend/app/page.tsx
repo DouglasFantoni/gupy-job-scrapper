@@ -30,7 +30,9 @@ export default function Home() {
   );
   
   const lastToastStatusRef = useRef<string | null>(null);
-  const hasFetchedOnCompleteRef = useRef<number | null>(null);
+  // Busca que vimos em andamento: só ela precisa recarregar as vagas ao concluir.
+  // Uma busca que já chega concluída foi carregada pelo próprio useVacancies.
+  const runningSearchRef = useRef<number | null>(null);
   const hasLoadedInitialSearchRef = useRef<boolean>(false);
 
   const handleLoadSearch = (config: Config | null, searchId?: number) => {
@@ -147,12 +149,22 @@ export default function Home() {
     return uniqueKeywords;
   }, [configSnapshot, selectedConfig]);
 
+  // Declarado antes dos efeitos que dependem dele: os efeitos rodam na ordem
+  // em que aparecem, então a troca de busca zera os refs antes de serem lidos.
   useEffect(() => {
-    if (isCompleted && currentSearchId && hasFetchedOnCompleteRef.current !== currentSearchId) {
-      hasFetchedOnCompleteRef.current = currentSearchId;
+    lastToastStatusRef.current = null;
+    runningSearchRef.current = null;
+  }, [currentSearchId]);
+
+  useEffect(() => {
+    if (!currentSearchId) return;
+    if (isRunning) {
+      runningSearchRef.current = currentSearchId;
+    } else if (isCompleted && runningSearchRef.current === currentSearchId) {
+      runningSearchRef.current = null;
       refresh();
     }
-  }, [isCompleted, currentSearchId, refresh]);
+  }, [isRunning, isCompleted, currentSearchId, refresh]);
 
   useEffect(() => {
     if (!search || !currentSearchId) return;
@@ -175,11 +187,6 @@ export default function Home() {
       lastToastStatusRef.current = statusKey;
     }
   }, [search, currentSearchId]);
-
-  useEffect(() => {
-    lastToastStatusRef.current = null;
-    hasFetchedOnCompleteRef.current = null;
-  }, [currentSearchId]);
 
   useEffect(() => {
     if (hasLoadedInitialSearchRef.current || !latestConfig?.id) {
@@ -246,6 +253,7 @@ export default function Home() {
                 <SkeletonLoader />
               ) : (
                 <VacancyList
+                  key={currentSearchId ?? 'none'}
                   vacancies={vacancies}
                   onView={handleViewVacancy}
                   onDelete={handleDeleteVacancy}

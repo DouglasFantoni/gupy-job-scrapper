@@ -1,0 +1,5 @@
+# Configurações do pnpm 12 (o .npmrc só aceita auth/registry a partir do pnpm 11)
+allowBuilds:
+  '@parcel/watcher': false
+  sharp: true
+  unrs-resolver: true

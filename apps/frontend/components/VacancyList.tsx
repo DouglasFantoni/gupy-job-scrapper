@@ -183,7 +183,7 @@ export default function VacancyList({
       <div className="overflow-x-auto overflow-y-auto flex-1">
         {filteredVacancies.length === 0 && searchTerm.trim() ? (
           <div className="p-8 text-center text-gray-500">
-            Nenhuma vaga encontrada com o termo "{searchTerm}".
+            Nenhuma vaga encontrada com o termo &quot;{searchTerm}&quot;.
           </div>
         ) : (
           <VacancyTable

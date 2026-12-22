@@ -4,12 +4,16 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     container_name: gupy-scraper-backend
+    # .env é opcional: sem ele valem os padrões do settings.py
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - ./apps/api:/app
-      - ./packages/scraper:/app/packages/scraper
-      - ./.env:/app/.env
+      - ./packages/scraper:/opt/scraper
+    # Somente localhost: a API não tem autenticação (uso single-user local)
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - PYTHONUNBUFFERED=1
       - DJANGO_SETTINGS_MODULE=scraper.settings
@@ -20,13 +24,14 @@ services:
       context: .
       dockerfile: apps/frontend/Dockerfile
     container_name: gupy-scraper-frontend
+    depends_on:
+      - backend
     volumes:
       - ./apps/frontend:/app
-      - ./apps/frontend/node_modules:/app/node_modules
+      # volumes anônimos: node_modules e .next ficam no container, não no host
+      - /app/node_modules
       - /app/.next
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:8000
-

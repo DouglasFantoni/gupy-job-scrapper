@@ -63,7 +63,6 @@ export default function VacancyList({
     return unviewedVacancies.length > 0 ? unviewedVacancies[0] : null;
   }, [unviewedVacancies]);
   
-  const unviewedCount = unviewedVacancies.length;
   const selectedCount = selectedVacancyIds.size;
   
   const allVisibleSelected = useMemo(() => {
@@ -152,7 +151,7 @@ export default function VacancyList({
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
             <h2 className="text-base sm:text-lg lg:text-xl font-bold text-gray-800">
-              Vagas Encontradas ({filteredVacancies.length}{searchTerm.trim() && ` de ${safeVacancies.length}`}){safeVacancies.length === 500 && ' - Limitado'}
+              Vagas Encontradas ({filteredVacancies.length}{searchTerm.trim() && ` de ${safeVacancies.length}`})
             </h2>
             {selectedCount > 0 && (
               <span className="text-xs sm:text-sm text-gray-600">

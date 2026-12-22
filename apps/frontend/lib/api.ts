@@ -106,6 +106,9 @@ export const getSearches = async (): Promise<Search[]> => {
 };
 
 // Vacancy APIs
+/**
+ * Busca todas as vagas, percorrendo todas as páginas da API.
+ */
 export const getVacancies = async (
   searchId?: number,
   excludeDeleted: boolean = true,
@@ -123,9 +126,24 @@ export const getVacancies = async (
   if (excludeDeleted) {
     queryParams.exclude_deleted = 'true';
   }
-  
-  const response = await api.get<{ count: number; next: string | null; previous: string | null; results: Vacancy[] } | Vacancy[]>('/vacancies/', { params: queryParams });
-  return extractPaginatedResults(response.data);
+
+  const all: Vacancy[] = [];
+  let page = 1;
+
+  for (;;) {
+    const response = await api.get<{ count: number; next: string | null; previous: string | null; results: Vacancy[] } | Vacancy[]>('/vacancies/', {
+      params: { ...queryParams, page: page.toString() },
+    });
+    all.push(...extractPaginatedResults(response.data));
+
+    const data = response.data;
+    if (Array.isArray(data) || !data?.next) {
+      break;
+    }
+    page += 1;
+  }
+
+  return all;
 };
 
 export const markVacancyViewed = async (vacancyId: number): Promise<Vacancy> => {

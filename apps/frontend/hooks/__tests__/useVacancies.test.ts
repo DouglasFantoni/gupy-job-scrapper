@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import { deleteVacancy, getVacancies } from '@/lib/api';
-import { useVacancies } from '../useVacancies';
+import { DELETE_BATCH_SIZE, useVacancies } from '../useVacancies';
 
 jest.mock('@/lib/api');
 jest.mock('react-hot-toast', () => ({ __esModule: true, default: { success: jest.fn(), error: jest.fn() } }));
@@ -70,6 +70,30 @@ describe('useVacancies', () => {
 
     expect(result.current.vacancies.map((v) => v.id)).toEqual([3]);
     expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('deleteMany runs the requests in batches', async () => {
+    const total = DELETE_BATCH_SIZE * 2 + 3;
+    mockGetVacancies.mockResolvedValue(Array.from({ length: total }, (_, i) => ({ id: i + 1 })));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    mockDeleteVacancy.mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return {};
+    });
+    const { result } = renderHook(() => useVacancies(10));
+    await waitFor(() => expect(result.current.vacancies).toHaveLength(total));
+
+    await act(async () => {
+      await result.current.deleteMany(Array.from({ length: total }, (_, i) => i + 1));
+    });
+
+    expect(mockDeleteVacancy).toHaveBeenCalledTimes(total);
+    expect(maxInFlight).toBeLessThanOrEqual(DELETE_BATCH_SIZE);
+    expect(result.current.vacancies).toEqual([]);
   });
 
   it('refresh reloads the list', async () => {

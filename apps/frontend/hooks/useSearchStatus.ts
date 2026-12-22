@@ -2,7 +2,7 @@
 
 import { getSearchStatus } from '@/lib/api';
 import { Search } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
 export const POLL_INTERVAL_MS = 3000;
@@ -11,6 +11,7 @@ export const MAX_CONSECUTIVE_ERRORS = 10;
 export function useSearchStatus(searchId: number | null, enabled: boolean = true) {
   const [search, setSearch] = useState<Search | null>(null);
   const [failedSearchId, setFailedSearchId] = useState<number | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
     if (!searchId || !enabled) {
@@ -19,16 +20,11 @@ export function useSearchStatus(searchId: number | null, enabled: boolean = true
 
     let cancelled = false;
     let consecutiveErrors = 0;
-    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-    const stopPolling = () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
-    };
-
-    const fetchStatus = async () => {
+    // Polling encadeado: só há uma requisição em voo por vez, então uma resposta
+    // lenta nunca sobrescreve uma mais nova nem duplica o toast de erro.
+    const poll = async () => {
       try {
         const data = await getSearchStatus(searchId);
         if (cancelled) return;
@@ -37,7 +33,7 @@ export function useSearchStatus(searchId: number | null, enabled: boolean = true
         setSearch(data);
 
         if (data.status === 'completed' || data.status === 'error') {
-          stopPolling();
+          return;
         }
       } catch (error) {
         if (cancelled) return;
@@ -46,21 +42,29 @@ export function useSearchStatus(searchId: number | null, enabled: boolean = true
         consecutiveErrors += 1;
 
         if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-          stopPolling();
           setFailedSearchId(searchId);
-          toast.error('Não foi possível acompanhar o status da busca. Recarregue a página para tentar novamente.');
+          toast.error('Não foi possível acompanhar o status da busca.');
+          return;
         }
       }
+
+      timeoutId = setTimeout(poll, POLL_INTERVAL_MS);
     };
 
-    fetchStatus();
-    intervalId = setInterval(fetchStatus, POLL_INTERVAL_MS);
+    poll();
 
     return () => {
       cancelled = true;
-      stopPolling();
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
     };
-  }, [searchId, enabled]);
+  }, [searchId, enabled, retryToken]);
+
+  const retry = useCallback(() => {
+    setFailedSearchId(null);
+    setRetryToken((token) => token + 1);
+  }, []);
 
   // Só vale o status da busca atual (evita reutilizar dados de outra busca)
   const current = searchId && search?.id === searchId ? search : null;
@@ -71,6 +75,7 @@ export function useSearchStatus(searchId: number | null, enabled: boolean = true
     search: current,
     isLoading,
     hasError,
+    retry,
     isRunning: current?.status === 'running' || current?.status === 'pending',
     isCompleted: current?.status === 'completed',
   };

@@ -6,6 +6,8 @@ import { ensureArray, type VacancySortMode } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
+export const DELETE_BATCH_SIZE = 15;
+
 interface FetchResult {
   searchId: number;
   requestId: number;
@@ -81,16 +83,23 @@ export function useVacancies(searchId: number | null, sortMode: VacancySortMode 
   }, [updateVacancies]);
 
   const handleDeleteMany = useCallback(async (ids: number[]) => {
-    const results = await Promise.allSettled(ids.map((id) => deleteVacancy(id)));
-    const okIds = ids.filter((_, i) => results[i].status === 'fulfilled');
-
-    if (okIds.length > 0) {
-      updateVacancies((prev) => prev.filter((v: Vacancy) => !okIds.includes(v.id)));
+    // Em lotes, para não disparar centenas de requisições de uma vez.
+    const okIds = new Set<number>();
+    for (let i = 0; i < ids.length; i += DELETE_BATCH_SIZE) {
+      const batch = ids.slice(i, i + DELETE_BATCH_SIZE);
+      const results = await Promise.allSettled(batch.map((id) => deleteVacancy(id)));
+      batch.forEach((id, index) => {
+        if (results[index].status === 'fulfilled') okIds.add(id);
+      });
     }
 
-    const failed = ids.length - okIds.length;
+    if (okIds.size > 0) {
+      updateVacancies((prev) => prev.filter((v: Vacancy) => !okIds.has(v.id)));
+    }
+
+    const failed = ids.length - okIds.size;
     if (failed === 0) {
-      toast.success(`${okIds.length} vaga(s) excluída(s) com sucesso`);
+      toast.success(`${okIds.size} vaga(s) excluída(s) com sucesso`);
     } else {
       toast.error(`${failed} de ${ids.length} vaga(s) não puderam ser excluídas`);
     }

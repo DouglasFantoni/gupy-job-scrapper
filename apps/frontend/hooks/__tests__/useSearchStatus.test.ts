@@ -93,4 +93,38 @@ describe('useSearchStatus', () => {
     rerender({ id: null });
     expect(result.current.search).toBeNull();
   });
+
+  it('keeps a single request in flight at a time', async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    mockGetSearchStatus
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockResolvedValue({ id: 1, status: 'completed' });
+
+    renderHook(() => useSearchStatus(1));
+    await flushTicks(3);
+    expect(mockGetSearchStatus).toHaveBeenCalledTimes(1);
+
+    await act(async () => resolveFirst({ id: 1, status: 'running' }));
+    await flushTicks(1);
+    expect(mockGetSearchStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('retry resumes polling after the error limit', async () => {
+    mockGetSearchStatus.mockRejectedValue(new Error('network'));
+    const { result } = renderHook(() => useSearchStatus(1));
+    await flush(0);
+    await flushTicks(MAX_CONSECUTIVE_ERRORS + 2);
+    expect(result.current.hasError).toBe(true);
+    const callsBefore = mockGetSearchStatus.mock.calls.length;
+
+    mockGetSearchStatus.mockResolvedValue({ id: 1, status: 'completed' });
+    await act(async () => {
+      result.current.retry();
+    });
+    await flush(0);
+
+    expect(mockGetSearchStatus.mock.calls.length).toBe(callsBefore + 1);
+    expect(result.current.hasError).toBe(false);
+    expect(result.current.isCompleted).toBe(true);
+  });
 });

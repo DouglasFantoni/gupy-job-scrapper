@@ -39,6 +39,7 @@ import {
   getSearches,
   getUnviewedUrls,
   getVacancies,
+  MAX_VACANCY_PAGES,
   markVacancyViewed,
   saveConfig,
   startSearch
@@ -176,6 +177,16 @@ describe('api', () => {
       expect(mockInstance.get).toHaveBeenCalledWith('/vacancies/', {
         params: { search_id: '1', exclude_deleted: 'true', ordering: 'score', page: '1' }
       });
+    });
+
+    it('should dedupe vacancies by id and stop at the page limit', async () => {
+      mockInstance.get.mockImplementation(async () => ({
+        data: { next: 'http://x/?page=n', results: [{ id: 1 }, { id: 2 }] },
+      }));
+
+      const result = await getVacancies(1);
+      expect(result.map((v) => v.id)).toEqual([1, 2]);
+      expect(mockInstance.get).toHaveBeenCalledTimes(MAX_VACANCY_PAGES);
     });
 
     it('should get vacancies without search_id', async () => {

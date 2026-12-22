@@ -106,6 +106,8 @@ export const getSearches = async (): Promise<Search[]> => {
 };
 
 // Vacancy APIs
+export const MAX_VACANCY_PAGES = 50;
+
 /**
  * Busca todas as vagas, percorrendo todas as páginas da API.
  */
@@ -127,23 +129,25 @@ export const getVacancies = async (
     queryParams.exclude_deleted = 'true';
   }
 
-  const all: Vacancy[] = [];
+  const byId = new Map<number, Vacancy>();
   let page = 1;
 
-  for (;;) {
+  // Teto de páginas: evita laço infinito caso `next` venha sempre preenchido.
+  for (; page <= MAX_VACANCY_PAGES; page++) {
     const response = await api.get<{ count: number; next: string | null; previous: string | null; results: Vacancy[] } | Vacancy[]>('/vacancies/', {
       params: { ...queryParams, page: page.toString() },
     });
-    all.push(...extractPaginatedResults(response.data));
+    for (const vacancy of extractPaginatedResults(response.data)) {
+      byId.set(vacancy.id, vacancy);
+    }
 
     const data = response.data;
     if (Array.isArray(data) || !data?.next) {
       break;
     }
-    page += 1;
   }
 
-  return all;
+  return Array.from(byId.values());
 };
 
 export const markVacancyViewed = async (vacancyId: number): Promise<Vacancy> => {

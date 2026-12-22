@@ -19,7 +19,7 @@ export default function Home() {
   const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
   const { config: latestConfig } = useConfig();
 
-  const { search, isLoading: searchLoading, isRunning, isCompleted } = useSearchStatus(
+  const { search, isLoading: searchLoading, hasError: statusError, retry: retryStatus, isRunning, isCompleted } = useSearchStatus(
     currentSearchId,
     currentSearchId !== null
   );
@@ -112,7 +112,7 @@ export default function Home() {
     }
   };
 
-  const showSkeleton = isRunning || (searchLoading && currentSearchId !== null);
+  const showSkeleton = !statusError && (isRunning || (searchLoading && currentSearchId !== null));
 
   const configSnapshot = search?.config_snapshot;
 
@@ -228,6 +228,17 @@ export default function Home() {
             {isCompleted && search?.error_message && (
               <div role="alert" className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs sm:text-sm text-amber-900 shrink-0">
                 <span className="font-semibold">Busca concluída com falhas:</span> {search.error_message}
+              </div>
+            )}
+            {statusError && (
+              <div role="alert" className="mb-2 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-900 shrink-0">
+                <span>Não foi possível acompanhar o status da busca.</span>
+                <button
+                  onClick={retryStatus}
+                  className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                >
+                  Tentar novamente
+                </button>
               </div>
             )}
             <div className="flex-1 overflow-hidden">

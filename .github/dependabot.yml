@@ -1,11 +1,17 @@
 version: 2
 
+# cooldown: espera alguns dias depois de uma versão sair antes de propor o
+# update (dá tempo de pegar releases quebradas ou comprometidas). Não vale
+# para security updates, que continuam imediatos.
+
 updates:
   - package-ecosystem: pip
     directory: /apps/api
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     groups:
       python-api-minor-patch:
         update-types: [minor, patch]
@@ -15,36 +21,69 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     groups:
       python-scraper-minor-patch:
         update-types: [minor, patch]
 
+  # pnpm usa o ecossistema npm (Dependabot suporta pnpm v7 a v12).
   - package-ecosystem: npm
     directory: /apps/frontend
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     groups:
       frontend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 6.1+/7: eslint-config-next e typescript-eslint exigem
+      # typescript <6.1 (peerDependency). Revisar quando os dois declararem
+      # suporte a TS 7 e então remover este ignore.
+      - dependency-name: typescript
+        versions: [">= 6.1"]
 
+  # Dockerfile.backend (python:*-slim)
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    ignore:
+      # Python 3.15: quatro dependências do backend só declaram suporte até
+      # 3.14. Revisar quando todas declararem 3.15 (e o CI testar 3.15 na
+      # matriz) e então remover este ignore.
+      - dependency-name: python
+        versions: [">= 3.15"]
 
+  # apps/frontend/Dockerfile (node:*-slim)
   - package-ecosystem: docker
     directory: /apps/frontend
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    ignore:
+      # Só seguimos versões LTS (pares) do Node; as ímpares nunca viram LTS.
+      # Ao subir de major, alinhar também node-version no ci.yml. Acrescentar
+      # a próxima ímpar aqui antes de ela ser lançada.
+      - dependency-name: node
+        versions: [">= 27, < 28", ">= 29, < 30"]
 
+  # As actions ficam fixadas por SHA com comentário de versão; o Dependabot
+  # atualiza o SHA e o comentário juntos.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       actions-minor-patch:
         update-types: [minor, patch]

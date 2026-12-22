@@ -27,12 +27,6 @@ export default function ToasterProvider() {
             secondary: '#fff',
           },
         },
-        info: {
-          iconTheme: {
-            primary: '#3b82f6',
-            secondary: '#fff',
-          },
-        },
       }}
     />
   );

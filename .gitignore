@@ -10,8 +10,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -91,3 +91,4 @@ pnpm-lock.yaml
 apps/api/db.sqlite3-shm
 
 apps/api/db.sqlite3-wal
+apps/api/packages/

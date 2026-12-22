@@ -106,8 +106,17 @@ export const getSearches = async (): Promise<Search[]> => {
 };
 
 // Vacancy APIs
-export const getVacancies = async (searchId?: number, excludeDeleted: boolean = true): Promise<Vacancy[]> => {
+export const getVacancies = async (
+  searchId?: number,
+  excludeDeleted: boolean = true,
+  ordering?: 'score'
+): Promise<Vacancy[]> => {
   const queryParams: Record<string, string> = {};
+  if (ordering) {
+    // A API pagina (500 por página): ordenar no servidor garante que a primeira
+    // página traga as vagas de maior nota, e não só as mais recentes.
+    queryParams.ordering = ordering;
+  }
   if (searchId) {
     queryParams.search_id = searchId.toString();
   }

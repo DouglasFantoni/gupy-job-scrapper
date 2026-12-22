@@ -155,6 +155,15 @@ describe('api', () => {
       });
     });
 
+    it('should ask the API to order by score', async () => {
+      mockInstance.get.mockResolvedValue({ data: { results: [] } });
+
+      await getVacancies(1, true, 'score');
+      expect(mockInstance.get).toHaveBeenCalledWith('/vacancies/', {
+        params: { search_id: '1', exclude_deleted: 'true', ordering: 'score' }
+      });
+    });
+
     it('should get vacancies without search_id', async () => {
       const mockResponse = { data: { results: [{ id: 1 }] } };
       mockInstance.get.mockResolvedValue(mockResponse);

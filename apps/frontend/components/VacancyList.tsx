@@ -14,6 +14,8 @@ interface VacancyListProps {
   onDeleteSelected: (vacancyIds: number[]) => void;
   keywords?: string[];
   isLoading?: boolean;
+  sortMode?: VacancySortMode;
+  onSortModeChange?: (mode: VacancySortMode) => void;
 }
 
 export default function VacancyList({ 
@@ -23,13 +25,14 @@ export default function VacancyList({
   onOpenNextUnviewed,
   onDeleteSelected,
   keywords = [],
-  isLoading 
+  isLoading,
+  sortMode = 'score',
+  onSortModeChange
 }: VacancyListProps) {
   const safeVacancies = ensureArray(vacancies);
   
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedVacancyIds, setSelectedVacancyIds] = useState<Set<number>>(new Set());
-  const [sortMode, setSortMode] = useState<VacancySortMode>('score');
   
   const showScores = useMemo(() => hasScores(safeVacancies), [safeVacancies]);
   
@@ -161,7 +164,7 @@ export default function VacancyList({
             {showScores && (
               <select
                 value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as VacancySortMode)}
+                onChange={(e) => onSortModeChange?.(e.target.value as VacancySortMode)}
                 className="px-2 py-1.5 sm:py-2 border border-gray-300 rounded-md bg-white text-xs sm:text-sm"
                 aria-label="Ordenar vagas"
               >

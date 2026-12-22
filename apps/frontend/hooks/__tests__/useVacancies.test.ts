@@ -26,7 +26,7 @@ describe('useVacancies', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.vacancies).toHaveLength(3);
-    expect(mockGetVacancies).toHaveBeenCalledWith(10, true);
+    expect(mockGetVacancies).toHaveBeenCalledWith(10, true, undefined);
   });
 
   it('returns nothing without a search', () => {

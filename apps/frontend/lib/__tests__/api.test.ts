@@ -174,7 +174,7 @@ describe('api', () => {
 
       await getVacancies(1, true, 'score');
       expect(mockInstance.get).toHaveBeenCalledWith('/vacancies/', {
-        params: { search_id: '1', exclude_deleted: 'true', ordering: 'score' }
+        params: { search_id: '1', exclude_deleted: 'true', ordering: 'score', page: '1' }
       });
     });
 

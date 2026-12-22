@@ -4,17 +4,28 @@ Django settings for scraper project.
 
 from pathlib import Path
 import os
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-key-change-in-production')
+# DJANGO_DEBUG tem prioridade; DEBUG continua aceito por compatibilidade
+DEBUG = os.getenv('DJANGO_DEBUG', os.getenv('DEBUG', 'True')).strip().lower() in ('1', 'true', 'yes')
 
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+SECRET_KEY = os.getenv('SECRET_KEY') or ('django-insecure-dev-key-change-in-production' if DEBUG else None)
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY é obrigatório quando DEBUG=False')
 
-ALLOWED_HOSTS = ['*'] if DEBUG else os.getenv('ALLOWED_HOSTS', '').split(',')
+if DEBUG:
+    ALLOWED_HOSTS = ['*']
+else:
+    ALLOWED_HOSTS = [
+        host.strip()
+        for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+        if host.strip()
+    ]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -129,8 +140,6 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
-
-CORS_ALLOW_CREDENTIALS = True
 
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True

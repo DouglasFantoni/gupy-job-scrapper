@@ -10,8 +10,6 @@ import SavedSearchesList from './SavedSearchesList';
 
 interface SearchConfigTabsProps {
   onSearch: (configId?: number) => void;
-  isSearchLoading: boolean;
-  isSearchDisabled: boolean;
   onConfigSelect: (config: Config | null, searchId?: number) => void;
   selectedConfig: Config | null;
   onConfigSaved?: () => void;
@@ -19,8 +17,6 @@ interface SearchConfigTabsProps {
 
 export default function SearchConfigTabs({
   onSearch,
-  isSearchLoading,
-  isSearchDisabled,
   onConfigSelect,
   selectedConfig,
   onConfigSaved,
@@ -147,7 +143,6 @@ export default function SearchConfigTabs({
               initialConfig={selectedConfig}
               onSaveNew={handleSaveNew}
               onUpdate={handleUpdate}
-              onSearch={onSearch}
               onClear={() => onConfigSelect(null)}
               selectedConfigId={selectedConfig?.id || null}
               isSaving={isSaving}

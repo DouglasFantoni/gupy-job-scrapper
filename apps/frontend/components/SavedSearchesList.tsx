@@ -19,7 +19,34 @@ export default function SavedSearchesList({ onUseSearch, currentConfigId, onConf
   const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
+    let cancelled = false;
+
+    const fetchConfigs = async () => {
+      try {
+        const data = await getConfigs();
+        if (!cancelled) setConfigs(data);
+      } catch (error) {
+        if (cancelled) return;
+        console.error('Erro ao carregar buscas salvas:', error);
+        let errorMessage = 'Erro ao carregar buscas salvas';
+        if (axios.isAxiosError(error)) {
+          if (error.code === 'ERR_NETWORK' || error.code === 'ERR_CONNECTION_REFUSED' || error.code === 'ERR_CONNECTION_RESET') {
+            errorMessage = 'Não foi possível conectar ao servidor. Verifique se o backend está rodando.';
+          } else if (error.response) {
+            errorMessage = `Erro ao carregar buscas salvas: ${error.response.status} ${error.response.statusText}`;
+          }
+        }
+        toast.error(errorMessage);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
     fetchConfigs();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleUseSearch = (config: Config) => {
@@ -50,28 +77,6 @@ export default function SavedSearchesList({ onUseSearch, currentConfigId, onConf
       });
     }
   };
-
-  const fetchConfigs = async () => {
-    try {
-      setIsLoading(true);
-      const data = await getConfigs();
-      setConfigs(data);
-    } catch (error) {
-      console.error('Erro ao carregar buscas salvas:', error);
-      let errorMessage = 'Erro ao carregar buscas salvas';
-      if (axios.isAxiosError(error)) {
-        if (error.code === 'ERR_NETWORK' || error.code === 'ERR_CONNECTION_REFUSED' || error.code === 'ERR_CONNECTION_RESET') {
-          errorMessage = 'Não foi possível conectar ao servidor. Verifique se o backend está rodando.';
-        } else if (error.response) {
-          errorMessage = `Erro ao carregar buscas salvas: ${error.response.status} ${error.response.statusText}`;
-        }
-      }
-      toast.error(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
 
   if (isLoading) {
     return (

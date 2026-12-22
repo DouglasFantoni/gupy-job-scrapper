@@ -150,3 +150,35 @@ CORS_ALLOWED_ORIGINS = [
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
 
+
+# Logging: sem isto os logger.info de `jobs` e `gupy_scraper` (progresso das
+# buscas) não aparecem no console/docker logs, porque o Python só mostra
+# WARNING+ quando não há handler. LOG_LEVEL=DEBUG mostra detalhes das buscas
+# (URLs chamadas na API da Gupy, filtros usados, páginas recebidas).
+_LOG_LEVELS = ('CRITICAL', 'ERROR', 'WARNING', 'INFO', 'DEBUG')
+# ausente ou vazio vale INFO (como ALLOWED_HOSTS vazio usa o padrão)
+LOG_LEVEL = os.getenv('LOG_LEVEL', '').strip().upper() or 'INFO'
+if LOG_LEVEL not in _LOG_LEVELS:
+    raise ImproperlyConfigured(f'LOG_LEVEL inválido: {LOG_LEVEL!r}. Use um de {", ".join(_LOG_LEVELS)}')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {name} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        # propagate=False evita linha duplicada se o root ganhar handler
+        'jobs': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
+        'gupy_scraper': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
+    },
+}

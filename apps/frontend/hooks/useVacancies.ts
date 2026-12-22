@@ -64,7 +64,6 @@ export function useVacancies(searchId: number | null, sortMode: VacancySortMode 
           ? { ...v, is_viewed: true, viewed_at: new Date().toISOString() }
           : v
       ));
-      toast.success('Vaga marcada como visualizada');
     } catch (err) {
       console.error('Erro ao marcar vaga como vista:', err);
       toast.error('Erro ao marcar vaga como visualizada');

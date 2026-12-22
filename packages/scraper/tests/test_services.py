@@ -82,3 +82,13 @@ class TestSearchJobs:
         vacancies, stats = JobScraperService().search_jobs(['a1', 'b2'])
         assert len(vacancies) == 1
         assert stats['erros_api'] == 1
+
+    @patch('gupy_scraper.services.fetch_all_jobs_from_api')
+    def test_debug_logs_filters_and_summary(self, fetch, caplog):
+        fetch.return_value = ([job(id=1)], 1)
+        svc = JobScraperService(workplace_types=['remote'], state='Pernambuco')
+        with caplog.at_level('DEBUG', logger='gupy_scraper'):
+            svc.search_jobs(['python'])
+        msgs = [r.getMessage() for r in caplog.records if r.levelname == 'DEBUG']
+        assert any("títulos=['python']" in m and "state=Pernambuco" in m for m in msgs)
+        assert any(m.startswith('Busca finalizada: 1 vagas válidas') for m in msgs)

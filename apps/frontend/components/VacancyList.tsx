@@ -32,7 +32,7 @@ export default function VacancyList({
   const safeVacancies = ensureArray(vacancies);
   
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedVacancyIds, setSelectedVacancyIds] = useState<Set<number>>(new Set());
+  const [rawSelectedIds, setSelectedVacancyIds] = useState<Set<number>>(new Set());
   
   const showScores = useMemo(() => hasScores(safeVacancies), [safeVacancies]);
   
@@ -63,6 +63,13 @@ export default function VacancyList({
     return unviewedVacancies.length > 0 ? unviewedVacancies[0] : null;
   }, [unviewedVacancies]);
   
+  // Só conta como selecionada a vaga que ainda existe na lista: depois que a
+  // exclusão é concluída a seleção se limpa sozinha, e as que falharam continuam
+  // selecionadas. Cancelar a confirmação não mexe na seleção.
+  const selectedVacancyIds = useMemo(() => {
+    const existing = new Set(safeVacancies.map((v: Vacancy) => v.id));
+    return new Set(Array.from(rawSelectedIds).filter((id) => existing.has(id)));
+  }, [rawSelectedIds, safeVacancies]);
   const selectedCount = selectedVacancyIds.size;
   
   const allVisibleSelected = useMemo(() => {
@@ -121,7 +128,6 @@ export default function VacancyList({
       return;
     }
     onDeleteSelected(ids);
-    setSelectedVacancyIds(new Set());
   }, [selectedVacancyIds, onDeleteSelected]);
 
   if (isLoading) {

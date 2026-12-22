@@ -188,4 +188,16 @@ describe('Home', () => {
     expect(screen.queryByText(/Excluir Selecionadas/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Selecionar vaga Vaga 1')).not.toBeChecked();
   });
+
+  it('shows an error with retry when the vacancies fail to load', async () => {
+    mockGetVacancies.mockRejectedValueOnce(new Error('boom'));
+    render(<Home />);
+
+    const alert = (await screen.findByText('Não foi possível carregar as vagas.')).closest('[role="alert"]')!;
+    fireEvent.click(within(alert as HTMLElement).getByText('Tentar novamente'));
+
+    expect(await screen.findByText('Vaga 1')).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível carregar as vagas.')).not.toBeInTheDocument();
+  });
 });
+

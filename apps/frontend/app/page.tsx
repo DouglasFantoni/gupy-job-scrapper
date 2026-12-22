@@ -24,7 +24,7 @@ export default function Home() {
     currentSearchId !== null
   );
   const [sortMode, setSortMode] = useState<VacancySortMode>('score');
-  const { vacancies, isLoading: vacanciesLoading, markViewed, deleteVacancy, deleteMany, refresh } = useVacancies(
+  const { vacancies, isLoading: vacanciesLoading, error: vacanciesError, markViewed, deleteVacancy, deleteMany, refresh } = useVacancies(
     currentSearchId,
     sortMode
   );
@@ -242,6 +242,17 @@ export default function Home() {
                 <span>Não foi possível acompanhar o status da busca.</span>
                 <button
                   onClick={retryStatus}
+                  className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            )}
+            {vacanciesError && !showSkeleton && (
+              <div role="alert" className="mb-2 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-900 shrink-0">
+                <span>Não foi possível carregar as vagas.</span>
+                <button
+                  onClick={refresh}
                   className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500"
                 >
                   Tentar novamente

@@ -98,10 +98,10 @@ export default function SearchConfigTabs({
 
 
   return (
-    <div className="bg-white rounded-lg shadow overflow-hidden h-full flex flex-col">
-      <h2 className="text-sm sm:text-base lg:text-lg font-bold text-gray-800 px-2 sm:px-3 lg:px-4 pt-2 sm:pt-3 pb-1 sm:pb-2 flex-shrink-0">Configuração de Busca</h2>
+    <div className="bg-white rounded-lg shadow-sm overflow-hidden h-full flex flex-col">
+      <h2 className="text-sm sm:text-base lg:text-lg font-bold text-gray-800 px-2 sm:px-3 lg:px-4 pt-2 sm:pt-3 pb-1 sm:pb-2 shrink-0">Configuração de Busca</h2>
       
-      <div className="border-b border-gray-200 px-2 sm:px-3 lg:px-5 flex-shrink-0">
+      <div className="border-b border-gray-200 px-2 sm:px-3 lg:px-5 shrink-0">
         <nav className="flex" aria-label="Tabs">
           <button
             onClick={() => setActiveTab('saved')}

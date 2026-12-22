@@ -33,7 +33,7 @@ export default function VacancyTable({
               type="checkbox"
               checked={allVisibleSelected}
               onChange={onSelectAll}
-              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded cursor-pointer"
+              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded-sm cursor-pointer"
               aria-label="Selecionar todas as vagas"
             />
           </th>
@@ -70,7 +70,7 @@ export default function VacancyTable({
                   type="checkbox"
                   checked={isSelected}
                   onChange={() => onToggleSelection(vacancy.id)}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded cursor-pointer"
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded-sm cursor-pointer"
                   aria-label={`Selecionar vaga ${vacancy.name}`}
                   onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 />
@@ -81,7 +81,7 @@ export default function VacancyTable({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => !vacancy.is_viewed && onView(vacancy.id)}
-                  className="text-xs sm:text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline max-w-full sm:max-w-[400px] lg:max-w-[550px] break-words whitespace-normal cursor-pointer block"
+                  className="text-xs sm:text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline max-w-full sm:max-w-[400px] lg:max-w-[550px] wrap-break-word whitespace-normal cursor-pointer block"
                 >
                   {vacancy.name}
                 </a>

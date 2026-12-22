@@ -65,7 +65,7 @@ export default function Home() {
 
   const handleDeleteSelected = async (vacancyIds: number[]) => {
     if (vacancyIds.length === 0) {
-      toast.info('Nenhuma vaga selecionada');
+      toast('Nenhuma vaga selecionada', { icon: 'ℹ️' });
       return;
     }
 

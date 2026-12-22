@@ -32,7 +32,7 @@ export default function VacancyList({
   const safeVacancies = ensureArray(vacancies);
   
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedVacancyIds, setSelectedVacancyIds] = useState<Set<number>>(new Set());
+  const [rawSelectedIds, setSelectedVacancyIds] = useState<Set<number>>(new Set());
   
   const showScores = useMemo(() => hasScores(safeVacancies), [safeVacancies]);
   
@@ -63,7 +63,13 @@ export default function VacancyList({
     return unviewedVacancies.length > 0 ? unviewedVacancies[0] : null;
   }, [unviewedVacancies]);
   
-  const unviewedCount = unviewedVacancies.length;
+  // Só conta como selecionada a vaga que ainda existe na lista: depois que a
+  // exclusão é concluída a seleção se limpa sozinha, e as que falharam continuam
+  // selecionadas. Cancelar a confirmação não mexe na seleção.
+  const selectedVacancyIds = useMemo(() => {
+    const existing = new Set(safeVacancies.map((v: Vacancy) => v.id));
+    return new Set(Array.from(rawSelectedIds).filter((id) => existing.has(id)));
+  }, [rawSelectedIds, safeVacancies]);
   const selectedCount = selectedVacancyIds.size;
   
   const allVisibleSelected = useMemo(() => {
@@ -122,7 +128,6 @@ export default function VacancyList({
       return;
     }
     onDeleteSelected(ids);
-    setSelectedVacancyIds(new Set());
   }, [selectedVacancyIds, onDeleteSelected]);
 
   if (isLoading) {
@@ -152,7 +157,7 @@ export default function VacancyList({
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
             <h2 className="text-base sm:text-lg lg:text-xl font-bold text-gray-800">
-              Vagas Encontradas ({filteredVacancies.length}{searchTerm.trim() && ` de ${safeVacancies.length}`}){safeVacancies.length === 500 && ' - Limitado'}
+              Vagas Encontradas ({filteredVacancies.length}{searchTerm.trim() && ` de ${safeVacancies.length}`})
             </h2>
             {selectedCount > 0 && (
               <span className="text-xs sm:text-sm text-gray-600">

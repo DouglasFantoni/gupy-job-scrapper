@@ -1,5 +1,6 @@
 'use client';
 
+import ConfirmModal from '@/components/ConfirmModal';
 import SearchConfigTabs from '@/components/SearchConfigTabs';
 import SkeletonLoader from '@/components/SkeletonLoader';
 import VacancyList from '@/components/VacancyList';
@@ -15,14 +16,15 @@ import toast from 'react-hot-toast';
 export default function Home() {
   const [currentSearchId, setCurrentSearchId] = useState<number | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<Config | null>(null);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
   const { config: latestConfig } = useConfig();
 
-  const { search, isLoading: searchLoading, isRunning, isCompleted } = useSearchStatus(
+  const { search, isLoading: searchLoading, hasError: statusError, retry: retryStatus, isRunning, isCompleted } = useSearchStatus(
     currentSearchId,
     currentSearchId !== null
   );
   const [sortMode, setSortMode] = useState<VacancySortMode>('score');
-  const { vacancies, isLoading: vacanciesLoading, markViewed, deleteVacancy, refresh } = useVacancies(
+  const { vacancies, isLoading: vacanciesLoading, markViewed, deleteVacancy, deleteMany, refresh } = useVacancies(
     currentSearchId,
     sortMode
   );
@@ -62,25 +64,35 @@ export default function Home() {
   };
 
   const handleDeleteVacancy = (vacancyId: number) => {
-    deleteVacancy(vacancyId);
+    setPendingDeleteIds([vacancyId]);
   };
 
-  const handleDeleteSelected = async (vacancyIds: number[]) => {
+  const handleDeleteSelected = (vacancyIds: number[]) => {
     if (vacancyIds.length === 0) {
       toast('Nenhuma vaga selecionada', { icon: 'ℹ️' });
       return;
     }
+    setPendingDeleteIds(vacancyIds);
+  };
 
-    try {
-      const deletePromises = vacancyIds.map(id => deleteVacancy(id));
-      await Promise.all(deletePromises);
-      
-      toast.success(`${vacancyIds.length} vaga(s) excluída(s) com sucesso`);
-    } catch (error) {
-      console.error('Erro ao excluir vagas selecionadas:', error);
-      toast.error('Erro ao excluir algumas vagas. Tente novamente.');
+  const handleConfirmDelete = async () => {
+    const ids = pendingDeleteIds;
+    setPendingDeleteIds(null);
+    if (!ids || ids.length === 0) return;
+
+    if (ids.length === 1) {
+      await deleteVacancy(ids[0]);
+    } else {
+      await deleteMany(ids);
     }
   };
+
+  const pendingDeleteVacancy =
+    pendingDeleteIds?.length === 1 ? vacancies.find((v) => v.id === pendingDeleteIds[0]) : undefined;
+  const deleteMessage =
+    pendingDeleteIds && pendingDeleteIds.length > 1
+      ? `Deseja excluir ${pendingDeleteIds.length} vagas? Essa ação não pode ser desfeita.`
+      : `Deseja excluir a vaga${pendingDeleteVacancy?.name ? ` "${pendingDeleteVacancy.name}"` : ''}? Essa ação não pode ser desfeita.`;
 
   const handleOpenNextUnviewed = async (vacancy: Vacancy) => {
     if (!vacancy || !vacancy.job_url) {
@@ -100,13 +112,15 @@ export default function Home() {
     }
   };
 
-  const showSkeleton = isRunning || (searchLoading && currentSearchId !== null);
+  const showSkeleton = !statusError && (isRunning || (searchLoading && currentSearchId !== null));
+
+  const configSnapshot = search?.config_snapshot;
 
   const keywords = useMemo(() => {
     const keywordsList: string[] = [];
     
-    if (search?.config_snapshot) {
-      const snapshot = search.config_snapshot;
+    if (configSnapshot) {
+      const snapshot = configSnapshot;
       if (snapshot.title_keywords) {
         keywordsList.push(...parseKeywords(snapshot.title_keywords));
       }
@@ -131,7 +145,7 @@ export default function Home() {
       });
     
     return uniqueKeywords;
-  }, [search?.config_snapshot, selectedConfig]);
+  }, [configSnapshot, selectedConfig]);
 
   useEffect(() => {
     if (isCompleted && currentSearchId && hasFetchedOnCompleteRef.current !== currentSearchId) {
@@ -151,6 +165,12 @@ export default function Home() {
       toast.error(
         `Erro na busca: ${search.error_message}`,
         { duration: 6000 }
+      );
+      lastToastStatusRef.current = statusKey;
+    } else if (search.status === 'completed' && search.error_message) {
+      toast(
+        `Busca concluída com falhas: ${search.error_message}`,
+        { icon: '⚠️', duration: 8000 }
       );
       lastToastStatusRef.current = statusKey;
     }
@@ -197,8 +217,6 @@ export default function Home() {
             <div className="flex-1 overflow-hidden min-h-0">
               <SearchConfigTabs
                 onSearch={handleSearch}
-                isSearchLoading={isRunning}
-                isSearchDisabled={!selectedConfig?.id}
                 onConfigSelect={handleLoadSearch}
                 selectedConfig={selectedConfig}
                 onConfigSaved={handleConfigSaved}
@@ -207,6 +225,22 @@ export default function Home() {
           </div>
 
           <div className="flex flex-col overflow-hidden min-h-0">
+            {isCompleted && search?.error_message && (
+              <div role="alert" className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs sm:text-sm text-amber-900 shrink-0">
+                <span className="font-semibold">Busca concluída com falhas:</span> {search.error_message}
+              </div>
+            )}
+            {statusError && (
+              <div role="alert" className="mb-2 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-900 shrink-0">
+                <span>Não foi possível acompanhar o status da busca.</span>
+                <button
+                  onClick={retryStatus}
+                  className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700 focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            )}
             <div className="flex-1 overflow-hidden">
               {showSkeleton ? (
                 <SkeletonLoader />
@@ -227,6 +261,16 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={pendingDeleteIds !== null}
+        onClose={() => setPendingDeleteIds(null)}
+        onConfirm={handleConfirmDelete}
+        title={pendingDeleteIds && pendingDeleteIds.length > 1 ? 'Excluir vagas' : 'Excluir vaga'}
+        message={deleteMessage}
+        confirmText="Excluir"
+        cancelText="Cancelar"
+      />
     </div>
   );
 }

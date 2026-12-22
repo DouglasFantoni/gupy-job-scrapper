@@ -17,7 +17,7 @@ const SECTION_KEYWORDS = [
 const EMOJI_PATTERN = '[🎯💡🏥🔐🍽️🚌💰💪🎉🎁💻🤩✨🧡🚀]';
 const MAX_PARAGRAPH_LENGTH = 300;
 const LONG_TEXT_THRESHOLD = 500;
-const MARK_CLASSES = 'bg-yellow-200 text-yellow-900 font-semibold px-1 rounded';
+const MARK_CLASSES = 'bg-yellow-200 text-yellow-900 font-semibold px-1 rounded-sm';
 
 // Regex pré-compilados
 const REGEX_SPECIAL_CHARS = /[.*+?^${}()|[\]\\]/g;
@@ -82,7 +82,7 @@ export function highlightKeywords(html: string, keywords: string[]): string {
   if (escapedKeywords.length === 0) return html;
   
   const parts = splitHTMLParts(html);
-  const keywordRegex = new RegExp(`\\b(${escapedKeywords.join('|')})\\b`, 'gi');
+  const keywordRegex = new RegExp(`(?<![\\p{L}\\p{N}_])(${escapedKeywords.join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
   
   const highlightedParts = parts.map(part => {
     if (part.type === 'tag') {

@@ -6,12 +6,11 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // Regras do React Compiler (eslint-plugin-react-hooks 7). Os refactors
-    // de efeitos/memoização ficam para o PR de correções do frontend (PR-D).
+    // Regras do React Compiler (eslint-plugin-react-hooks 7)
     rules: {
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/preserve-manual-memoization": "warn",
-      "react-hooks/immutability": "warn",
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/preserve-manual-memoization": "error",
+      "react-hooks/immutability": "error",
     },
   },
   {

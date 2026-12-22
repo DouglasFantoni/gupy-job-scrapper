@@ -2,78 +2,32 @@
 
 import { JOB_TYPE_OPTIONS, STATE_OPTIONS, WORKPLACE_TYPE_OPTIONS } from '@/lib/constants';
 import { Config } from '@/lib/types';
-import { arraysEqual, joinArray, normalizeKeywords, parseKeywords, toggleArrayItem } from '@/lib/utils';
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { joinArray, parseKeywords, toggleArrayItem } from '@/lib/utils';
+import { useState, type ChangeEvent } from 'react';
 
 interface ConfigFormProps {
   initialConfig?: Config | null;
   onSaveNew?: (config: Omit<Config, 'id' | 'created_at' | 'updated_at'>) => Promise<void>;
   onUpdate?: (config: Omit<Config, 'id' | 'created_at' | 'updated_at'>) => void;
-  onSearch?: () => void;
   onClear?: () => void;
   selectedConfigId?: number | null;
   isSaving: boolean;
 }
 
-export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearch, onClear, selectedConfigId, isSaving }: ConfigFormProps) {
-  const [searchName, setSearchName] = useState('');
-  const [titleKeywords, setTitleKeywords] = useState('');
-  const [dateStart, setDateStart] = useState('');
-  const [descriptionKeywords, setDescriptionKeywords] = useState('');
-  const [workplaceTypes, setWorkplaceTypes] = useState<string[]>([]);
-  const [excludeKeywords, setExcludeKeywords] = useState('');
-  const [state, setState] = useState('');
-  const [country, setCountry] = useState('');
-  const [jobTypes, setJobTypes] = useState<string[]>([]);
-  const [preferredKeywords, setPreferredKeywords] = useState('');
-  const [penaltyKeywords, setPenaltyKeywords] = useState('');
-
-
-  // Verificar se o formulário foi modificado em relação à configuração inicial
-  const hasChanges = useMemo(() => {
-    if (!initialConfig) {
-      // Se não há configuração inicial, considerar como modificado se houver nome ou título (obrigatórios)
-      return !!searchName.trim() || !!titleKeywords.trim();
-    }
-
-    // Normalizar valores para comparação
-    const currentName = searchName.trim();
-    const initialName = (initialConfig.name || '').trim();
-    
-    const currentTitleKeywords = titleKeywords.trim();
-    const initialTitleKeywords = (initialConfig.title_keywords || '').trim();
-    
-    const currentDescriptionKeywords = descriptionKeywords.trim();
-    const initialDescriptionKeywords = (initialConfig.description_required_keywords || '').trim();
-    
-    const currentExcludeKeywords = normalizeKeywords(excludeKeywords);
-    const initialExcludeKeywords = normalizeKeywords(initialConfig.exclude_keywords);
-
-    const currentState = state.trim();
-    const initialState = (initialConfig.state || '').trim();
-    const currentCountry = country.trim();
-    const initialCountry = (initialConfig.country || '').trim();
-    const currentJobTypes = jobTypes;
-    const initialJobTypes = initialConfig.job_types || [];
-    const currentPreferredKeywords = normalizeKeywords(preferredKeywords);
-    const initialPreferredKeywords = normalizeKeywords(initialConfig.preferred_keywords);
-    const currentPenaltyKeywords = normalizeKeywords(penaltyKeywords);
-    const initialPenaltyKeywords = normalizeKeywords(initialConfig.penalty_keywords);
-
-    return (
-      currentName !== initialName ||
-      currentTitleKeywords !== initialTitleKeywords ||
-      dateStart !== (initialConfig.date_start || '') ||
-      currentDescriptionKeywords !== initialDescriptionKeywords ||
-      !arraysEqual(workplaceTypes, initialConfig.workplace_types || []) ||
-      !arraysEqual(currentExcludeKeywords, initialExcludeKeywords) ||
-      currentState !== initialState ||
-      currentCountry !== initialCountry ||
-      !arraysEqual(currentJobTypes, initialJobTypes) ||
-      !arraysEqual(currentPreferredKeywords, initialPreferredKeywords) ||
-      !arraysEqual(currentPenaltyKeywords, initialPenaltyKeywords)
-    );
-  }, [searchName, titleKeywords, dateStart, descriptionKeywords, workplaceTypes, excludeKeywords, state, country, jobTypes, preferredKeywords, penaltyKeywords, initialConfig]);
+export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onClear, selectedConfigId, isSaving }: ConfigFormProps) {
+  // O formulário é remontado (via `key`) quando a configuração selecionada muda,
+  // então basta inicializar o estado a partir de `initialConfig`.
+  const [searchName, setSearchName] = useState(initialConfig?.name || '');
+  const [titleKeywords, setTitleKeywords] = useState(initialConfig?.title_keywords || '');
+  const [dateStart, setDateStart] = useState(initialConfig?.date_start || '');
+  const [descriptionKeywords, setDescriptionKeywords] = useState(initialConfig?.description_required_keywords || '');
+  const [workplaceTypes, setWorkplaceTypes] = useState<string[]>(initialConfig?.workplace_types || []);
+  const [excludeKeywords, setExcludeKeywords] = useState(joinArray(initialConfig?.exclude_keywords));
+  const [state, setState] = useState(initialConfig?.state || '');
+  const [country, setCountry] = useState(initialConfig?.country || '');
+  const [jobTypes, setJobTypes] = useState<string[]>(initialConfig?.job_types || []);
+  const [preferredKeywords, setPreferredKeywords] = useState(joinArray(initialConfig?.preferred_keywords));
+  const [penaltyKeywords, setPenaltyKeywords] = useState(joinArray(initialConfig?.penalty_keywords));
 
   // Função para limpar o formulário
   const clearForm = () => {
@@ -93,25 +47,6 @@ export default function ConfigForm({ initialConfig, onSaveNew, onUpdate, onSearc
       onClear();
     }
   };
-
-  useEffect(() => {
-    // Sempre preencher quando initialConfig mudar ou quando for carregado
-    if (initialConfig) {
-      setSearchName(initialConfig.name || '');
-      setTitleKeywords(initialConfig.title_keywords || '');
-      setDateStart(initialConfig.date_start || '');
-      setDescriptionKeywords(initialConfig.description_required_keywords || '');
-      setWorkplaceTypes(initialConfig.workplace_types || []);
-      setExcludeKeywords(joinArray(initialConfig.exclude_keywords));
-      setState(initialConfig.state || '');
-      setCountry(initialConfig.country || '');
-      setJobTypes(initialConfig.job_types || []);
-      setPreferredKeywords(joinArray(initialConfig.preferred_keywords));
-      setPenaltyKeywords(joinArray(initialConfig.penalty_keywords));
-    }
-    // Não limpar automaticamente quando initialConfig é null/undefined
-    // para permitir que o usuário edite sem perder dados enquanto carrega
-  }, [initialConfig]);
 
   const handleWorkplaceTypeChange = (type: string) => {
     setWorkplaceTypes((prev: string[]) => toggleArrayItem(prev, type));

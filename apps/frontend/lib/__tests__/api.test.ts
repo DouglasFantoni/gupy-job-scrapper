@@ -39,6 +39,7 @@ import {
   getSearches,
   getUnviewedUrls,
   getVacancies,
+  MAX_VACANCY_PAGES,
   markVacancyViewed,
   saveConfig,
   startSearch
@@ -151,7 +152,21 @@ describe('api', () => {
       const result = await getVacancies(1);
       expect(Array.isArray(result)).toBe(true);
       expect(mockInstance.get).toHaveBeenCalledWith('/vacancies/', {
-        params: { search_id: '1', exclude_deleted: 'true' }
+        params: { search_id: '1', exclude_deleted: 'true', page: '1' }
+      });
+    });
+
+    it('should fetch every page of vacancies', async () => {
+      mockInstance.get
+        .mockResolvedValueOnce({ data: { next: 'http://x/?page=2', results: [{ id: 1 }, { id: 2 }] } })
+        .mockResolvedValueOnce({ data: { next: 'http://x/?page=3', results: [{ id: 3 }] } })
+        .mockResolvedValueOnce({ data: { next: null, results: [{ id: 4 }] } });
+
+      const result = await getVacancies(1);
+      expect(result.map((v) => v.id)).toEqual([1, 2, 3, 4]);
+      expect(mockInstance.get).toHaveBeenCalledTimes(3);
+      expect(mockInstance.get).toHaveBeenLastCalledWith('/vacancies/', {
+        params: { search_id: '1', exclude_deleted: 'true', page: '3' }
       });
     });
 
@@ -160,8 +175,18 @@ describe('api', () => {
 
       await getVacancies(1, true, 'score');
       expect(mockInstance.get).toHaveBeenCalledWith('/vacancies/', {
-        params: { search_id: '1', exclude_deleted: 'true', ordering: 'score' }
+        params: { search_id: '1', exclude_deleted: 'true', ordering: 'score', page: '1' }
       });
+    });
+
+    it('should dedupe vacancies by id and stop at the page limit', async () => {
+      mockInstance.get.mockImplementation(async () => ({
+        data: { next: 'http://x/?page=n', results: [{ id: 1 }, { id: 2 }] },
+      }));
+
+      const result = await getVacancies(1);
+      expect(result.map((v) => v.id)).toEqual([1, 2]);
+      expect(mockInstance.get).toHaveBeenCalledTimes(MAX_VACANCY_PAGES);
     });
 
     it('should get vacancies without search_id', async () => {

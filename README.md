@@ -29,7 +29,7 @@ Há um modelo comentado em `.env.example` (`cp .env.example .env`).
 
 **Notas:**
 - Todas essas variáveis têm valores padrão no código, então o arquivo `.env` é opcional para desenvolvimento. Se existir, o Docker Compose o carrega no container do backend (`env_file`); se não existir, nada quebra.
-- `DJANGO_DEBUG` liga/desliga o modo debug: `1`, `true`, `yes` e `on` (sem diferenciar maiúsculas) ligam, qualquer outro valor desliga; vazio ou ausente vale `True`. O nome antigo `DEBUG` ainda é aceito.
+- `DJANGO_DEBUG` liga/desliga o modo debug: `1`, `true`, `yes` e `on` (sem diferenciar maiúsculas) ligam, vazio ou valor não reconhecido desliga; só se a variável estiver ausente vale `True`. O nome antigo `DEBUG` ainda é aceito (se `DJANGO_DEBUG` estiver definida, mesmo vazia, ela decide).
 - Com debug desligado, `SECRET_KEY` passa a ser obrigatória e `ALLOWED_HOSTS` define os hosts aceitos (vazio usa `localhost,127.0.0.1`). Para gerar uma chave: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`.
 - Mudanças no `.env` exigem recriar o container: `docker compose up -d --force-recreate backend`.
 

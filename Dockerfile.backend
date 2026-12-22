@@ -1,9 +1,13 @@
-FROM python:3.11-slim
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -11,9 +15,9 @@ COPY apps/api/requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip
 
 COPY packages/scraper /app/packages/scraper
-RUN pip install --no-cache-dir -e /app/packages/scraper
+RUN pip install -e /app/packages/scraper
 
-RUN pip install --no-cache-dir -r /app/requirements.txt
+RUN pip install -r /app/requirements.txt
 
 COPY apps/api /app
 COPY scripts/entrypoint-backend.sh /entrypoint.sh
@@ -24,4 +28,3 @@ EXPOSE 8000
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
-

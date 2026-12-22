@@ -108,6 +108,11 @@ describe('utils', () => {
     it('should format job types', () => {
       expect(formatJobTypes(['vacancy_type_effective'])).toBe('CLT/Efetiva');
     });
+
+    it('should format the new job types', () => {
+      expect(formatJobTypes(['vacancy_type_outsource', 'vacancy_type_apprentice', 'vacancy_type_summer']))
+        .toBe('Terceirizado, Jovem Aprendiz, Summer Job');
+    });
   });
 
   describe('isEmptyArray', () => {

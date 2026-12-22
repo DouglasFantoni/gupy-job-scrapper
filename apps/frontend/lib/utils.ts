@@ -1,3 +1,5 @@
+import { JOB_TYPE_LABELS } from './constants';
+
 /**
  * Funções utilitárias reutilizáveis
  */
@@ -119,11 +121,7 @@ export function formatJobTypes(
   if (types.length === 0) return 'N/A';
   
   const defaultMapping: Record<string, string> = {
-    'vacancy_type_effective': 'CLT/Efetiva',
-    'vacancy_type_internship': 'Estágio',
-    'vacancy_type_temporary': 'Temporária',
-    'vacancy_type_talent_pool': 'Banco de Talentos',
-    'vacancy_legal_entity': 'Pessoa Jurídica',
+    ...JOB_TYPE_LABELS,
     ...mapping
   };
   

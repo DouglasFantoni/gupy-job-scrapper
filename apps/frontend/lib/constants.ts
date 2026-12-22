@@ -10,7 +10,12 @@ export const JOB_TYPES = [
   'vacancy_type_internship',
   'vacancy_type_temporary',
   'vacancy_type_talent_pool',
-  'vacancy_legal_entity'
+  'vacancy_legal_entity',
+  'vacancy_type_outsource',
+  'vacancy_type_apprentice',
+  'vacancy_type_associate',
+  'vacancy_type_autonomous',
+  'vacancy_type_summer'
 ] as const;
 export type JobType = typeof JOB_TYPES[number];
 
@@ -31,7 +36,12 @@ export const JOB_TYPE_LABELS: Record<JobType, string> = {
   'vacancy_type_internship': 'Estágio',
   'vacancy_type_temporary': 'Temporária',
   'vacancy_type_talent_pool': 'Banco de Talentos',
-  'vacancy_legal_entity': 'Pessoa Jurídica'
+  'vacancy_legal_entity': 'Pessoa Jurídica',
+  'vacancy_type_outsource': 'Terceirizado',
+  'vacancy_type_apprentice': 'Jovem Aprendiz',
+  'vacancy_type_associate': 'Associado',
+  'vacancy_type_autonomous': 'Autônomo',
+  'vacancy_type_summer': 'Summer Job'
 };
 
 /**

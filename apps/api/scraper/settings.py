@@ -22,8 +22,9 @@ def env_list(name, default):
 
 
 # DJANGO_DEBUG tem prioridade; DEBUG continua aceito por compatibilidade.
-# Aceita 1/true/yes/on (sem diferenciar maiúsculas); qualquer outro valor desliga.
-DEBUG = (os.getenv('DJANGO_DEBUG') or os.getenv('DEBUG') or 'True').strip().lower() in TRUTHY
+# A variável definida decide, mesmo vazia: só 1/true/yes/on (sem diferenciar
+# maiúsculas) ligam; vazio ou outro valor desliga. Só sem as duas vale True.
+DEBUG = os.getenv('DJANGO_DEBUG', os.getenv('DEBUG', 'True')).strip().lower() in TRUTHY
 
 SECRET_KEY = os.getenv('SECRET_KEY') or ('django-insecure-dev-key-change-in-production' if DEBUG else None)
 if not SECRET_KEY:

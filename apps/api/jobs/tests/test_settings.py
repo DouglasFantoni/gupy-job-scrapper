@@ -16,13 +16,16 @@ VARS = ('DJANGO_DEBUG', 'DEBUG', 'SECRET_KEY', 'ALLOWED_HOSTS')
 
 
 def load_settings(**env):
-    """Importa scraper.settings com as variáveis dadas (as outras ficam vazias)."""
+    """Importa scraper.settings só com as variáveis dadas.
+
+    As omitidas são REMOVIDAS do ambiente (ausente e vazia são casos diferentes)
+    e o load_dotenv é neutralizado para não ler o .env de pastas-pai.
+    """
     full_env = {k: v for k, v in os.environ.items() if k not in VARS}
-    # vazio (e não ausente) para o .env do host não preencher o que o teste omitiu
-    full_env.update({k: '' for k in VARS})
     full_env.update(env)
     code = (
-        'import json, scraper.settings as s; '
+        'import json, dotenv; dotenv.load_dotenv = lambda *a, **k: False; '
+        'import scraper.settings as s; '
         'print(json.dumps({"DEBUG": s.DEBUG, "ALLOWED_HOSTS": s.ALLOWED_HOSTS}))'
     )
     result = subprocess.run(
@@ -39,13 +42,27 @@ def test_debug_ligado(value):
     assert load_settings(DJANGO_DEBUG=value)['DEBUG'] is True
 
 
-@pytest.mark.parametrize('value', ['0', 'false', 'False', 'no', 'off'])
+@pytest.mark.parametrize('value', ['0', 'false', 'False', 'no', 'off', 'maybe', '', '  '])
 def test_debug_desligado(value):
     assert load_settings(DJANGO_DEBUG=value, SECRET_KEY='x')['DEBUG'] is False
 
 
 def test_debug_padrao_ligado():
+    # só a ausência das duas variáveis liga o debug
     assert load_settings()['DEBUG'] is True
+
+
+def test_django_debug_vazio_desliga_e_exige_secret_key():
+    with pytest.raises(RuntimeError, match='ImproperlyConfigured'):
+        load_settings(DJANGO_DEBUG='')
+
+
+def test_django_debug_vazio_tem_prioridade_sobre_debug():
+    assert load_settings(DJANGO_DEBUG='', DEBUG='true', SECRET_KEY='x')['DEBUG'] is False
+
+
+def test_debug_legado_vazio_desliga():
+    assert load_settings(DEBUG='', SECRET_KEY='x')['DEBUG'] is False
 
 
 def test_debug_legado_ainda_aceito():

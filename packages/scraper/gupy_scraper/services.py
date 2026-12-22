@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import List, Dict, Tuple, Optional
 import logging
 
-from .api_client import fetch_all_jobs_from_api
+from .api_client import fetch_all_jobs_from_api, GupyAPIError
 from .utils import contains_exclude_keywords, find_word_keys, parse_published_date
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,10 @@ class JobScraperService:
         
         self.processed_job_ids.add(job_id)
         
+        job_url = job.get('jobUrl') or ''
+        if 'inactive' in job_url.lower():
+            return False, "vaga_inativa", None
+        
         published_date_str = job.get('publishedDate', '')
         published_date = parse_published_date(published_date_str)
         
@@ -59,13 +63,15 @@ class JobScraperService:
         if self.description_required_keywords and not find_word_keys(self.description_required_keywords, description):
             return False, "sem_palavras_chave", None
         
-        job_workplace_types = job.get('workplaceTypes', [])
-        
-        if not isinstance(job_workplace_types, list):
-            job_workplace_types = []
-        
-        if not job_workplace_types and job.get('isRemoteWork'):
-            job_workplace_types = ['remote']
+        workplace_type = job.get('workplaceType')
+        if isinstance(workplace_type, str) and workplace_type:
+            job_workplace_types = [workplace_type]
+        else:
+            # Formato legado da API (lista / isRemoteWork)
+            legacy = job.get('workplaceTypes')
+            job_workplace_types = legacy if isinstance(legacy, list) else []
+            if not job_workplace_types and job.get('isRemoteWork'):
+                job_workplace_types = ['remote']
         
         if self.workplace_types and len(self.workplace_types) > 0:
             if not any(wt in self.workplace_types for wt in job_workplace_types):
@@ -73,17 +79,17 @@ class JobScraperService:
         
         processed_data = {
             'job_id': str(job_id),
-            'company_id': str(job.get('companyId', '')),
+            'company_id': str(job.get('companyId') or ''),
             'name': job.get('name', ''),
             'description': description,
             'career_page_name': job.get('careerPageName', ''),
             'type': job.get('type', ''),
             'published_date': published_date,
-            'workplace_types': job_workplace_types if isinstance(job_workplace_types, list) else [],
+            'workplace_types': job_workplace_types,
             'city': job.get('city', ''),
             'state': job.get('state', ''),
-            'country': job.get('country', ''),
-            'job_url': job.get('jobUrl', ''),
+            'country': job.get('country') or '',
+            'job_url': job_url,
         }
         
         return True, "salva", processed_data
@@ -98,21 +104,26 @@ class JobScraperService:
             "sem_palavras_chave": 0,
             "contem_termos_exclusao": 0,
             "workplace_type_nao_permitido": 0,
+            "vaga_inativa": 0,
+            "erros_api": 0,
             "salva": 0
         }
+        errors = []
         
         for keyword in title_keywords:
             logger.info(f"Buscando vagas para: '{keyword}'")
             
-            jobs, total_available = fetch_all_jobs_from_api(
-                keyword,
-                workplace_types=self.workplace_types if self.workplace_types else None,
-                state=self.state if self.state else None,
-                country=self.country if self.country else None,
-                job_types=self.job_types if self.job_types else None
-            )
-            
-            if jobs is None:
+            try:
+                jobs, total_available = fetch_all_jobs_from_api(
+                    keyword,
+                    workplace_types=self.workplace_types if self.workplace_types else None,
+                    state=self.state if self.state else None,
+                    country=self.country if self.country else None,
+                    job_types=self.job_types if self.job_types else None
+                )
+            except GupyAPIError as e:
+                logger.error(f"Erro na API Gupy para '{keyword}': {e}")
+                errors.append(f"{keyword}: {e}")
                 continue
             
             logger.info(f"Total de vagas disponíveis na API: {total_available}")
@@ -124,6 +135,9 @@ class JobScraperService:
                 
                 if should_save and processed_data:
                     all_vacancies.append(processed_data)
-                    stats["salva"] += 1
+        
+        stats["erros_api"] = len(errors)
+        if errors and len(errors) == len(title_keywords):
+            raise GupyAPIError("Todas as buscas falharam: " + "; ".join(errors))
         
         return all_vacancies, stats

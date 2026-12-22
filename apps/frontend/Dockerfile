@@ -1,13 +1,11 @@
 # Dockerfile para frontend Next.js (desenvolvimento)
-# Next.js 16 requires Node.js 20.9 or higher
-FROM node:20-slim
+# Node 26 LTS. O corepack não vem mais no Node 25+, então o pnpm é instalado via npm.
+FROM node:26-slim
 
-# Instalar pnpm globalmente
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN npm install -g pnpm@12.30.1
 
 WORKDIR /app
 
-# Copiar entrypoint
 COPY scripts/entrypoint-frontend.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
@@ -15,4 +13,3 @@ EXPOSE 3000
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["pnpm", "run", "dev"]
-

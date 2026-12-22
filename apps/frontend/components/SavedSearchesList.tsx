@@ -82,7 +82,7 @@ export default function SavedSearchesList({ onUseSearch, currentConfigId, onConf
   if (configs.length === 0) {
     return (
       <div className="text-center py-8 text-gray-500">
-        Nenhuma busca salva encontrada. Salve uma configuração na aba "Buscar" para começar.
+        Nenhuma busca salva encontrada. Salve uma configuração na aba &quot;Buscar&quot; para começar.
       </div>
     );
   }

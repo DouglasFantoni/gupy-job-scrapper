@@ -2,7 +2,7 @@
 set -e
 
 echo "==> Instalando dependências..."
-pnpm install
+CI=true pnpm install --frozen-lockfile
 
 echo "==> Iniciando servidor de desenvolvimento..."
 exec "$@"

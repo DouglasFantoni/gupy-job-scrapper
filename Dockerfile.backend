@@ -7,22 +7,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY apps/api/requirements.txt /app/requirements.txt
-RUN pip install --upgrade pip
-
-COPY packages/scraper /app/packages/scraper
-RUN pip install -e /app/packages/scraper
+COPY packages/scraper /opt/scraper
+RUN pip install -e /opt/scraper
 
 RUN pip install -r /app/requirements.txt
 
 COPY apps/api /app
 COPY scripts/entrypoint-backend.sh /entrypoint.sh
 
-RUN chmod -R 755 /app && chmod +x /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 EXPOSE 8000
 

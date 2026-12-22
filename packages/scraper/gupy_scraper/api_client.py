@@ -1,4 +1,7 @@
+import random
 import time
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
 import requests
 from urllib.parse import quote, urlencode
 from typing import List, Dict, Tuple, Optional
@@ -15,6 +18,8 @@ MAX_RESULT_WINDOW = 10_000
 # (com limit maior ele vem limitado a 100).
 TOTAL_PROBE_LIMIT = 10
 RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
+# Teto para a espera pedida em Retry-After, para um valor absurdo não travar a busca.
+MAX_RETRY_AFTER = 60.0
 
 HEADERS = {
     'accept': 'application/json, text/plain, */*',
@@ -62,8 +67,40 @@ def build_api_url(
     return f"{API_BASE_URL}?{urlencode(params, quote_via=quote)}"
 
 
+def _retry_after_seconds(response) -> Optional[float]:
+    """Segundos pedidos no header Retry-After (número ou data HTTP), ou None."""
+    value = (getattr(response, 'headers', None) or {}).get('Retry-After')
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        seconds = (when - datetime.now(timezone.utc)).total_seconds()
+    return min(max(seconds, 0.0), MAX_RETRY_AFTER)
+
+
+def _backoff_delay(attempt: int, backoff: float, response=None) -> float:
+    """Espera antes da próxima tentativa.
+
+    Em 429 com Retry-After respeita o header; senão backoff exponencial com
+    jitter, para as threads paralelas não baterem na API todas juntas.
+    """
+    if response is not None and response.status_code == 429:
+        retry_after = _retry_after_seconds(response)
+        if retry_after is not None:
+            return retry_after
+    return backoff * (2 ** attempt) + random.uniform(0, backoff)
+
+
 def _get_json(session: requests.Session, url: str, retries: int = 3, backoff: float = 1.0) -> Dict:
-    """GET com retries (backoff exponencial) para 429/5xx e erros de rede.
+    """GET com retries (backoff exponencial com jitter) para 429/5xx e erros de rede.
 
     Levanta GupyAPIError quando esgota as tentativas ou em erro não recuperável.
     """
@@ -78,11 +115,12 @@ def _get_json(session: requests.Session, url: str, retries: int = 3, backoff: fl
             return response.json()
         except (requests.RequestException, ValueError) as e:
             last_exc = e
-            status = getattr(getattr(e, 'response', None), 'status_code', None)
+            error_response = getattr(e, 'response', None)
+            status = getattr(error_response, 'status_code', None)
             if status is not None and 400 <= status < 500 and status != 429:
                 break
             if attempt < retries - 1:
-                time.sleep(backoff * (2 ** attempt))
+                time.sleep(_backoff_delay(attempt, backoff, error_response))
 
     raise GupyAPIError(f"Falha ao buscar {url}: {last_exc}") from last_exc
 
@@ -142,7 +180,8 @@ def fetch_all_jobs_from_api(
         logger.info(f"Buscando {len(offsets)} páginas em paralelo para '{keyword}' (total: {total} vagas)")
 
         pages: Dict[int, List[Dict]] = {}
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        executor = ThreadPoolExecutor(max_workers=MAX_WORKERS)
+        try:
             futures = {
                 executor.submit(
                     _get_json,
@@ -156,6 +195,14 @@ def fetch_all_jobs_from_api(
             for future in as_completed(futures):
                 # GupyAPIError propaga
                 pages[futures[future]] = future.result().get('data') or []
+        except BaseException:
+            # Uma página falhou: o resultado da palavra-chave já está perdido,
+            # então descarta as páginas que ainda não começaram em vez de
+            # esperar por elas (e pelos retries delas).
+            executor.shutdown(wait=True, cancel_futures=True)
+            raise
+        else:
+            executor.shutdown(wait=True)
 
     jobs: List[Dict] = []
     seen = set()

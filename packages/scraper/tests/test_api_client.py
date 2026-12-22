@@ -1,3 +1,6 @@
+import threading
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlparse, parse_qs
 
@@ -8,9 +11,10 @@ from gupy_scraper import api_client
 from gupy_scraper.api_client import GupyAPIError, build_api_url, fetch_all_jobs_from_api
 
 
-def make_response(payload=None, status=200):
+def make_response(payload=None, status=200, headers=None):
     resp = MagicMock()
     resp.status_code = status
+    resp.headers = headers or {}
     resp.json.return_value = payload
     if status >= 400:
         resp.raise_for_status.side_effect = requests.HTTPError(f"HTTP {status}", response=resp)
@@ -154,3 +158,82 @@ class TestGetJson:
         session.get.return_value = bad
         with pytest.raises(GupyAPIError):
             api_client._get_json(session, 'u')
+
+
+class TestBackoff:
+    def test_429_respects_retry_after_seconds(self, no_sleep):
+        session = MagicMock()
+        session.get.side_effect = [make_response(status=429, headers={'Retry-After': '7'}),
+                                   make_response({'ok': True})]
+        assert api_client._get_json(session, 'u') == {'ok': True}
+        no_sleep.assert_called_once_with(7.0)
+
+    def test_429_respects_retry_after_http_date(self, no_sleep):
+        when = datetime.now(timezone.utc) + timedelta(seconds=30)
+        session = MagicMock()
+        session.get.side_effect = [
+            make_response(status=429, headers={'Retry-After': format_datetime(when, usegmt=True)}),
+            make_response({'ok': True}),
+        ]
+        api_client._get_json(session, 'u')
+        assert 25 <= no_sleep.call_args.args[0] <= 30
+
+    def test_retry_after_is_capped(self, no_sleep):
+        session = MagicMock()
+        session.get.side_effect = [make_response(status=429, headers={'Retry-After': '3600'}),
+                                   make_response({'ok': True})]
+        api_client._get_json(session, 'u')
+        no_sleep.assert_called_once_with(api_client.MAX_RETRY_AFTER)
+
+    def test_invalid_retry_after_falls_back_to_backoff(self, no_sleep):
+        session = MagicMock()
+        session.get.side_effect = [make_response(status=429, headers={'Retry-After': 'logo'}),
+                                   make_response({'ok': True})]
+        api_client._get_json(session, 'u', backoff=1.0)
+        assert 1.0 <= no_sleep.call_args.args[0] <= 2.0
+
+    def test_exponential_backoff_with_jitter(self, no_sleep):
+        session = MagicMock()
+        session.get.return_value = make_response(status=503, headers={'Retry-After': '50'})
+        with patch('gupy_scraper.api_client.random.uniform', return_value=0.25) as uniform:
+            with pytest.raises(GupyAPIError):
+                api_client._get_json(session, 'u', retries=3, backoff=1.0)
+        # Retry-After só vale para 429; 5xx usa backoff * 2**tentativa + jitter
+        assert [c.args[0] for c in no_sleep.call_args_list] == [1.25, 2.25]
+        uniform.assert_called_with(0, 1.0)
+
+
+class TestCancelOnFailure:
+    def test_pending_pages_are_cancelled_after_a_failure(self):
+        release = threading.Event()
+        page_offsets = []
+        lock = threading.Lock()
+
+        def get(url, timeout=None):
+            qs = parse_qs(urlparse(url).query)
+            if qs['limit'] == ['10']:
+                return make_response({'data': [], 'pagination': {'total': 2000}})
+            offset = int(qs['offset'][0])
+            with lock:
+                page_offsets.append(offset)
+            if offset == 0:
+                return make_response(status=500)
+            # as outras páginas ficam presas até a falha ser tratada
+            release.wait(timeout=5)
+            return make_response({'data': [{'id': offset}]})
+
+        timer = threading.Timer(0.3, release.set)
+        timer.start()
+        try:
+            with patch('gupy_scraper.api_client.requests.Session') as S:
+                S.return_value.__enter__.return_value.get.side_effect = get
+                with pytest.raises(GupyAPIError):
+                    fetch_all_jobs_from_api('python')
+        finally:
+            release.set()
+            timer.cancel()
+
+        fetched = set(page_offsets)
+        # 20 páginas, 10 workers: as que ainda estavam na fila não são buscadas
+        assert len(fetched) < 20
+        assert max(fetched) < 1900

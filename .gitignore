@@ -79,7 +79,6 @@ frontend/.nyc_output/
 
 # pnpm
 node_modules/
-pnpm-lock.yaml
 .pnpm-store/
 
 .cursor/rules/mr.mdc

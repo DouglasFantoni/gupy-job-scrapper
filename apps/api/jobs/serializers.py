@@ -112,8 +112,6 @@ class SearchSerializer(serializers.ModelSerializer):
             'state': config.state or '',
             'country': config.country or '',
             'job_types': config.job_types or [],
-            'preferred_keywords': config.preferred_keywords or [],
-            'penalty_keywords': config.penalty_keywords or [],
         }
         
         search = Search.objects.create(

@@ -49,7 +49,8 @@ def score_vacancy(
     penalized = _found_terms(penalty, text)
 
     base = 100 * len(matched) / len(preferred) if preferred else 100
-    score = round(base) - PENALTY_PER_TERM * len(penalized)
+    # int(x + 0.5) em vez de round(): round arredonda .5 para o par (12.5 -> 12)
+    score = int(base + 0.5) - PENALTY_PER_TERM * len(penalized)
 
     return {
         'score': max(0, min(100, score)),

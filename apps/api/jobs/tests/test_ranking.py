@@ -59,6 +59,11 @@ class ScoreVacancyTestCase(SimpleTestCase):
         self.assertEqual(result['score'], 100)
         self.assertEqual(result['matched_keywords'], ['react'])
 
+    def test_meio_ponto_arredonda_para_cima(self):
+        terms = [f't{i}' for i in range(8)]
+        self.assertEqual(score_vacancy('', 't0', terms)['score'], 13)
+        self.assertEqual(score_vacancy('', 't0 t1 t2', terms)['score'], 38)
+
     def test_descricao_vazia(self):
         result = score_vacancy('', None, ['react'])
         self.assertEqual(result['score'], 0)

@@ -134,7 +134,8 @@ class ConfigRankingFieldsTestCase(TestCase):
         self.assertEqual(response.data['preferred_keywords'], [])
         self.assertEqual(response.data['penalty_keywords'], [])
 
-    def test_snapshot_guarda_os_termos(self):
+    def test_snapshot_nao_guarda_os_termos(self):
+        # a nota usa a config atual; guardar no snapshot daria a entender que ela fica congelada
         config = Config.objects.create(
             name='Tech Lead', title_keywords='tech lead',
             preferred_keywords=['react'], penalty_keywords=['php'],
@@ -144,5 +145,5 @@ class ConfigRankingFieldsTestCase(TestCase):
             response = self.client.post('/api/searches/', {'config': config.id}, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         search = Search.objects.get(id=response.data['id'])
-        self.assertEqual(search.config_snapshot['preferred_keywords'], ['react'])
-        self.assertEqual(search.config_snapshot['penalty_keywords'], ['php'])
+        self.assertNotIn('preferred_keywords', search.config_snapshot)
+        self.assertNotIn('penalty_keywords', search.config_snapshot)

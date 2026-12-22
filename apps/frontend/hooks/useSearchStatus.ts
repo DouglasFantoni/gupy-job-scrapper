@@ -1,53 +1,77 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
 import { getSearchStatus } from '@/lib/api';
 import { Search } from '@/lib/types';
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+
+export const POLL_INTERVAL_MS = 3000;
+export const MAX_CONSECUTIVE_ERRORS = 10;
 
 export function useSearchStatus(searchId: number | null, enabled: boolean = true) {
   const [search, setSearch] = useState<Search | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [failedSearchId, setFailedSearchId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!searchId || !enabled) {
       return;
     }
 
+    let cancelled = false;
+    let consecutiveErrors = 0;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const stopPolling = () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
     const fetchStatus = async () => {
       try {
-        setIsLoading(true);
         const data = await getSearchStatus(searchId);
+        if (cancelled) return;
+
+        consecutiveErrors = 0;
         setSearch(data);
 
         if (data.status === 'completed' || data.status === 'error') {
-          if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = null;
-          }
+          stopPolling();
         }
       } catch (error) {
+        if (cancelled) return;
+
         console.error('Erro ao buscar status:', error);
-      } finally {
-        setIsLoading(false);
+        consecutiveErrors += 1;
+
+        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+          stopPolling();
+          setFailedSearchId(searchId);
+          toast.error('Não foi possível acompanhar o status da busca. Recarregue a página para tentar novamente.');
+        }
       }
     };
 
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-
     fetchStatus();
-
-    intervalRef.current = setInterval(fetchStatus, 3000);
+    intervalId = setInterval(fetchStatus, POLL_INTERVAL_MS);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
+      cancelled = true;
+      stopPolling();
     };
   }, [searchId, enabled]);
 
-  return { search, isLoading, isRunning: search?.status === 'running', isCompleted: search?.status === 'completed' };
-}
+  // Só vale o status da busca atual (evita reutilizar dados de outra busca)
+  const current = searchId && search?.id === searchId ? search : null;
+  const hasError = searchId !== null && failedSearchId === searchId;
+  const isLoading = Boolean(searchId && enabled && current === null && !hasError);
 
+  return {
+    search: current,
+    isLoading,
+    hasError,
+    isRunning: current?.status === 'running' || current?.status === 'pending',
+    isCompleted: current?.status === 'completed',
+  };
+}

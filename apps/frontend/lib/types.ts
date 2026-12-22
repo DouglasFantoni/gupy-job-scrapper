@@ -9,6 +9,8 @@ export interface Config {
   state?: string;
   country?: string;
   job_types?: string[];
+  preferred_keywords?: string[];
+  penalty_keywords?: string[];
   created_at?: string;
   updated_at?: string;
 }
@@ -27,6 +29,8 @@ export interface Search {
     state?: string;
     country?: string;
     job_types?: string[];
+    preferred_keywords?: string[];
+    penalty_keywords?: string[];
   };
   status: 'pending' | 'running' | 'completed' | 'error';
   error_message?: string;
@@ -43,6 +47,7 @@ export interface Vacancy {
   description: string;
   career_page_name: string;
   type: string;
+  type_display?: string;
   published_date: string;
   workplace_types: string[];
   workplace_types_display?: string;
@@ -56,6 +61,10 @@ export interface Vacancy {
   is_deleted: boolean;
   created_at: string;
   updated_at: string;
+  /** Nota de aderência (0 a 100); null quando a config não tem termos de ranking */
+  score?: number | null;
+  matched_keywords?: string[];
+  penalized_keywords?: string[];
 }
 
 export interface UnviewedUrlsResponse {

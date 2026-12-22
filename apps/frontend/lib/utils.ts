@@ -185,3 +185,41 @@ export function joinArray(array: string[] | undefined | null, separator: string 
   return array.join(separator);
 }
 
+
+export type VacancySortMode = 'score' | 'recent';
+
+/**
+ * Ordena vagas por aderência (maior nota primeiro) ou por data de publicação.
+ * Vagas sem nota vão para o fim; empates ficam da mais recente para a mais antiga.
+ * Não altera o array recebido.
+ */
+export function sortVacancies<T extends { score?: number | null; published_date: string }>(
+  vacancies: T[],
+  mode: VacancySortMode
+): T[] {
+  const byDate = (a: T, b: T) =>
+    (Date.parse(b.published_date) || 0) - (Date.parse(a.published_date) || 0);
+
+  return [...vacancies].sort((a, b) => {
+    if (mode === 'score') {
+      const scoreA = a.score ?? -1;
+      const scoreB = b.score ?? -1;
+      if (scoreA !== scoreB) return scoreB - scoreA;
+    }
+    return byDate(a, b);
+  });
+}
+
+/**
+ * Indica se alguma vaga da lista tem nota de aderência
+ */
+export function hasScores(vacancies: { score?: number | null }[]): boolean {
+  return vacancies.some(v => typeof v.score === 'number');
+}
+
+/**
+ * Formata a nota de aderência para exibição ("85%" ou "-")
+ */
+export function formatScore(score?: number | null): string {
+  return typeof score === 'number' ? `${score}%` : '-';
+}

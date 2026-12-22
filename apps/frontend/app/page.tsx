@@ -8,7 +8,7 @@ import { useSearchStatus } from '@/hooks/useSearchStatus';
 import { useVacancies } from '@/hooks/useVacancies';
 import { getLatestSearchByConfig, startSearch } from '@/lib/api';
 import { Config, Vacancy } from '@/lib/types';
-import { parseKeywords } from '@/lib/utils';
+import { parseKeywords, type VacancySortMode } from '@/lib/utils';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
@@ -21,8 +21,10 @@ export default function Home() {
     currentSearchId,
     currentSearchId !== null
   );
+  const [sortMode, setSortMode] = useState<VacancySortMode>('score');
   const { vacancies, isLoading: vacanciesLoading, markViewed, deleteVacancy, refresh } = useVacancies(
-    currentSearchId
+    currentSearchId,
+    sortMode
   );
   
   const lastToastStatusRef = useRef<string | null>(null);
@@ -217,6 +219,8 @@ export default function Home() {
                   onDeleteSelected={handleDeleteSelected}
                   keywords={keywords}
                   isLoading={vacanciesLoading && !isCompleted}
+                  sortMode={sortMode}
+                  onSortModeChange={setSortMode}
                 />
               )}
             </div>

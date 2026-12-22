@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Config, Search, Vacancy
-from .constants import VALID_WORKPLACE_TYPES, VALID_JOB_TYPES, format_workplace_types
+from .constants import VALID_WORKPLACE_TYPES, VALID_JOB_TYPES, JOB_TYPE_LABELS, format_workplace_types
 from .utils import parse_keywords
 
 
@@ -12,11 +12,14 @@ class ConfigSerializer(serializers.ModelSerializer):
     state = serializers.CharField(required=False, allow_blank=True, default='')
     country = serializers.CharField(required=False, allow_blank=True, default='')
     job_types = serializers.JSONField(required=False, default=list)
+    preferred_keywords = serializers.JSONField(required=False, default=list)
+    penalty_keywords = serializers.JSONField(required=False, default=list)
     
     class Meta:
         model = Config
         fields = ['id', 'name', 'title_keywords', 'date_start', 'description_required_keywords', 
                   'workplace_types', 'exclude_keywords', 'state', 'country', 'job_types',
+                  'preferred_keywords', 'penalty_keywords',
                   'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
     
@@ -54,6 +57,21 @@ class ConfigSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("exclude_keywords deve ser uma lista ou string separada por vírgula")
         return value
     
+    def _validate_keyword_list(self, value, field_name):
+        if isinstance(value, str):
+            value = parse_keywords(value)
+        elif not isinstance(value, list):
+            raise serializers.ValidationError(f"{field_name} deve ser uma lista ou string separada por vírgula")
+        if not all(isinstance(item, str) for item in value):
+            raise serializers.ValidationError(f"{field_name} deve conter apenas textos")
+        return [item.strip() for item in value if item.strip()]
+
+    def validate_preferred_keywords(self, value):
+        return self._validate_keyword_list(value, 'preferred_keywords')
+
+    def validate_penalty_keywords(self, value):
+        return self._validate_keyword_list(value, 'penalty_keywords')
+
     def validate_job_types(self, value):
         """Valida que job_types é uma lista válida"""
         # Aceitar tanto lista quanto string
@@ -124,8 +142,16 @@ class VacancySerializer(serializers.ModelSerializer):
 
 
 class VacancyListSerializer(serializers.ModelSerializer):
-    """Serializer simplificado para listagem"""
+    """Serializer simplificado para listagem.
+
+    A nota de aderência vem pronta no contexto ('rankings', indexado pelo id da vaga),
+    calculada pela view com os termos da config da busca.
+    """
     workplace_types_display = serializers.SerializerMethodField()
+    type_display = serializers.SerializerMethodField()
+    score = serializers.SerializerMethodField()
+    matched_keywords = serializers.SerializerMethodField()
+    penalized_keywords = serializers.SerializerMethodField()
     is_viewed = serializers.BooleanField(read_only=True)
     is_deleted = serializers.BooleanField(read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
@@ -134,10 +160,26 @@ class VacancyListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Vacancy
         fields = ['id', 'job_id', 'name', 'description', 'career_page_name', 'workplace_types_display',
-                  'job_url', 'published_date', 'created_at', 'is_viewed', 'is_deleted', 'city', 'state', 'country', 'workplace_types']
+                  'job_url', 'published_date', 'created_at', 'is_viewed', 'is_deleted', 'city', 'state', 'country', 'workplace_types',
+                  'type', 'type_display', 'score', 'matched_keywords', 'penalized_keywords']
         read_only_fields = ['id', 'created_at', 'published_date']
     
     def get_workplace_types_display(self, obj):
         """Retorna workplace_types formatado para exibição"""
         return format_workplace_types(obj.workplace_types)
+
+    def get_type_display(self, obj):
+        return JOB_TYPE_LABELS.get(obj.type, obj.type or '')
+
+    def _ranking(self, obj):
+        return (self.context.get('rankings') or {}).get(obj.id) or {}
+
+    def get_score(self, obj):
+        return self._ranking(obj).get('score')
+
+    def get_matched_keywords(self, obj):
+        return self._ranking(obj).get('matched_keywords', [])
+
+    def get_penalized_keywords(self, obj):
+        return self._ranking(obj).get('penalized_keywords', [])
 

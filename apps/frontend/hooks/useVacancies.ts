@@ -2,11 +2,11 @@
 
 import { deleteVacancy, getVacancies, markVacancyViewed } from '@/lib/api';
 import { Vacancy } from '@/lib/types';
-import { ensureArray } from '@/lib/utils';
+import { ensureArray, type VacancySortMode } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 
-export function useVacancies(searchId: number | null) {
+export function useVacancies(searchId: number | null, sortMode: VacancySortMode = 'recent') {
   const [vacancies, setVacancies] = useState<Vacancy[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -20,7 +20,7 @@ export function useVacancies(searchId: number | null) {
     try {
       setIsLoading(true);
       setError(null);
-      const data = await getVacancies(searchId, true);
+      const data = await getVacancies(searchId, true, sortMode === 'score' ? 'score' : undefined);
       setVacancies(ensureArray(data));
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Erro ao buscar vagas');
@@ -29,7 +29,7 @@ export function useVacancies(searchId: number | null) {
     } finally {
       setIsLoading(false);
     }
-  }, [searchId]);
+  }, [searchId, sortMode]);
 
   useEffect(() => {
     fetchVacancies();

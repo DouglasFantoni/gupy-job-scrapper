@@ -91,3 +91,6 @@ apps/api/db.sqlite3-shm
 
 apps/api/db.sqlite3-wal
 apps/api/packages/
+
+# Saídas da skill gupy-apply (relatórios, dúvidas, PDFs)
+.gupy-apply/

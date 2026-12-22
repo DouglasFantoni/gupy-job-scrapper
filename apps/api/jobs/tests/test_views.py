@@ -227,3 +227,28 @@ class RunSearchTaskTestCase(TestCase):
         self.search.refresh_from_db()
         self.assertEqual(self.search.status, 'completed')
         self.assertIn('1 palavra', self.search.error_message)
+
+    @patch('jobs.views.JobScraperService')
+    def test_concurrent_search_creating_same_vacancy(self, mock_service):
+        """Outra busca grava a vaga entre o get e o create do get_or_create:
+        o próprio get_or_create recupera a vaga e a busca não quebra."""
+        from django.db.models.query import QuerySet
+        mock_service.return_value.search_jobs.return_value = ([self._vacancy('1')], {'erros_api': 0})
+        existing = Vacancy.objects.create(**{**self._vacancy('1'), 'name': 'Gravada por outra busca'})
+        real_get = QuerySet.get
+        calls = {'n': 0}
+
+        def racy_get(qs, *args, **kwargs):
+            if qs.model is Vacancy and kwargs.get('job_id') == '1':
+                calls['n'] += 1
+                if calls['n'] == 1:
+                    raise Vacancy.DoesNotExist
+            return real_get(qs, *args, **kwargs)
+
+        with patch.object(QuerySet, 'get', racy_get):
+            run_search_task(self.search.id)
+        self.search.refresh_from_db()
+        self.assertEqual(self.search.status, 'completed')
+        self.assertEqual(calls['n'], 2)
+        self.assertEqual(Vacancy.objects.count(), 1)
+        self.assertEqual(list(self.search.vacancies.all()), [existing])

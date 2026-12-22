@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
-from django.db import transaction, IntegrityError
+from django.db import transaction
 from datetime import datetime
 import threading
 import logging
@@ -67,16 +67,13 @@ def run_search_task(search_id):
                     'country': vacancy_data.get('country', ''),
                     'job_url': vacancy_data.get('job_url', ''),
                 }
-                try:
-                    # savepoint por vaga: uma busca concorrente que crie a mesma
-                    # vaga não derruba a busca inteira
-                    with transaction.atomic():
-                        vacancy, created = Vacancy.objects.get_or_create(
-                            job_id=vacancy_data['job_id'],
-                            defaults=defaults
-                        )
-                except IntegrityError:
-                    vacancy, created = Vacancy.objects.get(job_id=vacancy_data['job_id']), False
+                # get_or_create já trata a corrida com uma busca concorrente:
+                # cria dentro de um savepoint e, se der IntegrityError, busca a
+                # vaga que a outra busca gravou (created=False).
+                vacancy, created = Vacancy.objects.get_or_create(
+                    job_id=vacancy_data['job_id'],
+                    defaults=defaults
+                )
 
                 SearchVacancy.objects.get_or_create(
                     search=search,
@@ -193,7 +190,9 @@ class VacancyViewSet(viewsets.ModelViewSet):
         if job_types:
             queryset = queryset.filter(type__in=job_types)
         
-        queryset = queryset.order_by('-published_date')
+        # -id desempata vagas com a mesma data: sem ele a ordem dos empates
+        # não é garantida e a paginação pode repetir ou pular vagas
+        queryset = queryset.order_by('-published_date', '-id')
         
         return queryset.distinct()
     
@@ -221,28 +220,39 @@ class VacancyViewSet(viewsets.ModelViewSet):
             )
         order_by_score = request.query_params.get('ordering') == 'score'
         
-        rankings = {}
         config = self._ranking_config()
-        if config and (config.preferred_keywords or config.penalty_keywords):
-            vacancies = list(queryset)
-            rankings = {
+        ranked = bool(config and (config.preferred_keywords or config.penalty_keywords))
+
+        def score_all(vacancies):
+            return {
                 v.id: score_vacancy(v.name, v.description, config.preferred_keywords, config.penalty_keywords)
                 for v in vacancies
             }
+
+        rankings = {}
+        if ranked and (min_score is not None or order_by_score):
+            # filtrar/ordenar pela nota exige a nota de todas as vagas da busca
+            vacancies = list(queryset)
+            rankings = score_all(vacancies)
             if min_score is not None:
                 vacancies = [v for v in vacancies if rankings[v.id]['score'] >= min_score]
             if order_by_score:
-                # sort estável: empates continuam do mais recente para o mais antigo
+                # sort estável: empates seguem a ordem do queryset (data, depois id)
                 vacancies.sort(key=lambda v: rankings[v.id]['score'], reverse=True)
             queryset = vacancies
-        
+
+        page = self.paginate_queryset(queryset)
+        items = page if page is not None else queryset
+        if ranked and not rankings:
+            # ordem por data: basta a nota das vagas desta página
+            items = list(items)
+            rankings = score_all(items)
+
         context = self.get_serializer_context()
         context['rankings'] = rankings
-        page = self.paginate_queryset(queryset)
+        serializer = self.get_serializer(items, many=True, context=context)
         if page is not None:
-            serializer = self.get_serializer(page, many=True, context=context)
             return self.get_paginated_response(serializer.data)
-        serializer = self.get_serializer(queryset, many=True, context=context)
         return Response(serializer.data)
     
     def create(self, request, *args, **kwargs):

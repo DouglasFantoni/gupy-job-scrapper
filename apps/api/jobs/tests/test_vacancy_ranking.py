@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from jobs.models import Config, Search, SearchVacancy, Vacancy
+from jobs.ranking import score_vacancy
 
 
 def make_vacancy(job_id, name, description, published_day, job_type='vacancy_type_effective'):
@@ -147,3 +148,51 @@ class ConfigRankingFieldsTestCase(TestCase):
         search = Search.objects.get(id=response.data['id'])
         self.assertNotIn('preferred_keywords', search.config_snapshot)
         self.assertNotIn('penalty_keywords', search.config_snapshot)
+
+
+class VacancyPaginationOrderTestCase(TestCase):
+    """Vagas com a mesma data não podem repetir nem sumir entre páginas"""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.config = Config.objects.create(
+            name='Tech Lead', title_keywords='tech lead', preferred_keywords=['react'],
+        )
+        self.search = Search.objects.create(config=self.config, config_snapshot={}, status='completed')
+        # todas no mesmo instante e com a mesma nota: só o id desempata
+        self.vacancies = [make_vacancy(str(i), 'Tech Lead', 'React', 10) for i in range(1, 8)]
+        for vacancy in self.vacancies:
+            SearchVacancy.objects.create(search=self.search, vacancy=vacancy)
+        self.expected = [v.job_id for v in sorted(self.vacancies, key=lambda v: v.id, reverse=True)]
+
+    def collect(self, **params):
+        job_ids, page = [], 1
+        with patch('rest_framework.pagination.PageNumberPagination.page_size', 3):
+            while True:
+                response = self.client.get('/api/vacancies/', {'search_id': self.search.id, 'page': page, **params})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                job_ids += [r['job_id'] for r in response.data['results']]
+                if not response.data['next']:
+                    return job_ids
+                page += 1
+
+    def test_empates_de_data_desempatados_por_id(self):
+        self.assertEqual(self.collect(), self.expected)
+
+    def test_empates_de_nota_desempatados_por_id(self):
+        self.assertEqual(self.collect(ordering='score'), self.expected)
+        self.assertEqual(self.collect(ordering='score', min_score=0), self.expected)
+
+    def test_ordem_por_data_calcula_nota_so_da_pagina(self):
+        with patch('jobs.views.score_vacancy', wraps=score_vacancy) as spy:
+            with patch('rest_framework.pagination.PageNumberPagination.page_size', 3):
+                response = self.client.get('/api/vacancies/', {'search_id': self.search.id})
+        self.assertEqual(len(response.data['results']), 3)
+        self.assertTrue(all(r['score'] == 100 for r in response.data['results']))
+        self.assertEqual(spy.call_count, 3)
+
+    def test_ordem_por_nota_calcula_nota_de_todas(self):
+        with patch('jobs.views.score_vacancy', wraps=score_vacancy) as spy:
+            with patch('rest_framework.pagination.PageNumberPagination.page_size', 3):
+                self.client.get('/api/vacancies/', {'search_id': self.search.id, 'ordering': 'score'})
+        self.assertEqual(spy.call_count, 7)

@@ -96,7 +96,7 @@ O banco fica em `apps/api/db.sqlite3` (troque com `DB_PATH=/caminho/db.sqlite3`)
 Frontend (porta 3000), em outro terminal:
 
 ```bash
-corepack enable
+npm install -g pnpm@12.30.1   # o corepack não vem mais no Node 25+
 cd apps/frontend
 pnpm install
 pnpm dev
@@ -225,7 +225,7 @@ docker compose exec frontend sh -c "pnpm run lint && pnpm exec tsc --noEmit"
 4. **Marcar como Vista**: Ao clicar em "Ver Vaga", a vaga é marcada como vista
 5. **Soft Delete**: Exclusão visual de vagas (não remove do banco)
 6. **Abrir Todas Não Vistas**: Botão para abrir todas as vagas não vistas em novas abas
-7. **Aderência à stack**: na config, "Stack Desejada" e "Termos que Reduzem a Aderência" geram uma nota de 0 a 100 por vaga. A lista pode ser ordenada por essa nota ou por data. A conta: cada termo da stack achado no título ou na descrição vale a mesma fração de 100, e cada termo de redução tira 20 pontos. Mudar os termos reordena a lista na hora, sem rodar a busca de novo.
+7. **Aderência à stack**: na config, "Stack Desejada" e "Termos que Reduzem a Aderência" geram uma nota de 0 a 100 por vaga. A lista pode ser ordenada por essa nota ou por data. A conta: cada termo da stack achado no título ou na descrição vale a mesma fração de 100, e cada termo de redução tira 20 pontos. A nota é calculada na hora da listagem com os termos atuais da config, então as vagas já salvas não precisam ser buscadas de novo para ganhar nota (pela tela, salvar a config ainda dispara uma busca nova). Com muitos milhares de vagas numa busca a listagem fica mais lenta, porque a nota é calculada a cada requisição.
 
 ## Testes
 

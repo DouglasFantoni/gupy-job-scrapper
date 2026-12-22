@@ -16,7 +16,7 @@ por exemplo) onde isso não dá.
      achado no título ou na descrição sobe a nota.
    - `penalty_keywords`: termos que derrubam a nota sem excluir a vaga (ex.: `java, php,
      presencial`).
-   Os dois entram no `config_snapshot` da busca.
+   A nota usa a config atual (não o snapshot), então os termos não vão para o `config_snapshot`.
 2. **`jobs/ranking.py`**: função pura `score_vacancy(title, description, preferred, penalty)`
    que devolve nota de 0 a 100 e os termos que bateram. Reaproveita o
    `build_keyword_pattern` do scraper (lida com `C#`, `.NET`, `Node.js`).
@@ -41,5 +41,5 @@ por exemplo) onde isso não dá.
 
 - `jobs/tests/test_ranking.py`: nota, maiúsculas, termos com símbolo, penalidade.
 - `jobs/tests/test_vacancy_ranking.py`: campos novos na listagem, `ordering`, `min_score`,
-  `type`, snapshot com os campos novos.
+  `type`, validação dos campos novos.
 - Jest: `sortVacancies` e `formatScore` em `lib/utils.ts`.

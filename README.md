@@ -20,7 +20,7 @@ O projeto funciona sem arquivo `.env` usando valores padrão. Se quiser personal
 
 ```env
 # Django
-SECRET_KEY=django-insecure-dev-key-change-in-production
+SECRET_KEY=
 DJANGO_DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 ```
@@ -29,7 +29,8 @@ Há um modelo comentado em `.env.example` (`cp .env.example .env`).
 
 **Notas:**
 - Todas essas variáveis têm valores padrão no código, então o arquivo `.env` é opcional para desenvolvimento. Se existir, o Docker Compose o carrega no container do backend (`env_file`); se não existir, nada quebra.
-- `DJANGO_DEBUG` liga/desliga o modo debug (o nome antigo `DEBUG` ainda é aceito). Com debug desligado, `SECRET_KEY` passa a ser obrigatória e `ALLOWED_HOSTS` define os hosts aceitos.
+- `DJANGO_DEBUG` liga/desliga o modo debug: `1`, `true`, `yes` e `on` (sem diferenciar maiúsculas) ligam, qualquer outro valor desliga; vazio ou ausente vale `True`. O nome antigo `DEBUG` ainda é aceito.
+- Com debug desligado, `SECRET_KEY` passa a ser obrigatória e `ALLOWED_HOSTS` define os hosts aceitos (vazio usa `localhost,127.0.0.1`). Para gerar uma chave: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`.
 - Mudanças no `.env` exigem recriar o container: `docker compose up -d --force-recreate backend`.
 
 #### Frontend
@@ -41,6 +42,10 @@ A variável `NEXT_PUBLIC_API_URL` já está configurada no `docker-compose.yml` 
 As migrações são executadas automaticamente no startup do backend. O banco de dados SQLite é persistido através do volume montado `./apps/api:/app` no Docker Compose (arquivo `db.sqlite3` será criado em `apps/api/` no host). Como é uma pasta do host (e não um volume do Docker), `docker compose down -v` **não** apaga o banco.
 
 Buscas que estavam em andamento quando o backend reiniciou são marcadas como erro no startup (`manage.py recover_stale_searches`), para não ficarem eternamente "em execução".
+
+Cuidados com essa recuperação:
+- Ela roda no entrypoint, a cada container que sobe. `docker compose run --rm backend <comando>` também passa pelo entrypoint e marca como erro as buscas que o backend em execução ainda está processando. Para comandos avulsos com o backend no ar, use `docker compose exec backend <comando>`.
+- O autoreload do `runserver` (ao salvar um `.py`) reinicia o processo sem passar pelo entrypoint: uma busca em andamento é interrompida e fica "em execução" até o próximo start do container (`docker compose restart backend`) ou até rodar `docker compose exec backend python manage.py recover_stale_searches`. Evite editar o backend enquanto uma busca roda.
 
 ## Pré-requisitos
 
@@ -71,6 +76,8 @@ docker compose up
 - Backend Django na porta 8000
 - Frontend Next.js na porta 3000
 - As portas são publicadas apenas em `127.0.0.1`: a API não tem autenticação e foi pensada para uso local single-user. Não exponha na rede sem colocar autenticação na frente
+- Como a publicação é só em IPv4 (`127.0.0.1`), se `localhost` resolver para IPv6 (`::1`) na sua máquina e a página não abrir, use http://127.0.0.1:3000
+- O backend roda como root dentro do container (veja "Container do backend como root" em Troubleshooting)
 - `node_modules` e `.next` do frontend ficam em volumes anônimos do container; o `node_modules` do host não é usado
 
 **Acesse:** http://localhost:3000
@@ -310,9 +317,11 @@ docker compose exec backend python manage.py makemigrations --check --dry-run
 │   ├── api/                   # Backend Django
 │   │   ├── jobs/              # App Django para gerenciar vagas
 │   │   │   ├── tests/         # Testes do backend
+│   │   │   ├── management/    # Comando recover_stale_searches
+│   │   │   ├── migrations/    # Migrations do banco
 │   │   │   ├── models.py      # Modelos de dados
-│   │   │   ├── services.py    # Lógica de scraping
-│   │   │   ├── views.py       # Viewsets da API
+│   │   │   ├── ranking.py     # Nota de aderência por stack
+│   │   │   ├── views.py       # Viewsets da API (dispara a busca em background)
 │   │   │   └── ...
 │   │   ├── scraper/           # Projeto Django
 │   │   ├── manage.py          # Django management script
@@ -324,7 +333,8 @@ docker compose exec backend python manage.py makemigrations --check --dry-run
 │       └── ...
 ├── packages/
 │   └── scraper/               # Package reutilizável para scraping
-│       └── gupy_scraper/      # Código do scraper
+│       ├── gupy_scraper/      # api_client.py (API da Gupy) e services.py (filtros)
+│       └── tests/             # Testes do scraper
 ├── docker-compose.yml         # Docker Compose para aplicação web
 ├── Dockerfile.backend         # Dockerfile para Django
 └── README.md                  # Este arquivo
@@ -397,6 +407,20 @@ docker compose down -v
 # Ver logs detalhados
 docker compose logs -f
 ```
+
+### Container do backend como root
+
+O backend roda como root no container de propósito. `apps/api` é montado do host (`./apps/api:/app`) e o `db.sqlite3` mora ali: com um usuário fixo no container (ex.: UID 1000), um host com outro UID, ou um `db.sqlite3` criado como root por versões anteriores, deixaria o banco somente leitura (`attempt to write a readonly database`). Como as portas só escutam em `127.0.0.1`, o ganho de segurança não compensa esse risco no uso local.
+
+Se quiser rodar com o seu usuário, crie um `docker-compose.override.yml` (o Compose lê automaticamente):
+
+```yaml
+services:
+  backend:
+    user: "1000:1000"   # saída de: id -u e id -g
+```
+
+Antes, garanta que `apps/api/db.sqlite3*` pertence a esse usuário (`sudo chown "$(id -u):$(id -g)" apps/api/db.sqlite3*`).
 
 ### Package Scraper não é encontrado
 

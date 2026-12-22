@@ -4,7 +4,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import SearchConfigTabs from '@/components/SearchConfigTabs';
 import SkeletonLoader from '@/components/SkeletonLoader';
 import VacancyList from '@/components/VacancyList';
-import { useConfig } from '@/hooks/useConfig';
+import { useLatestConfig } from '@/hooks/useConfig';
 import { useSearchStatus } from '@/hooks/useSearchStatus';
 import { useVacancies } from '@/hooks/useVacancies';
 import { getLatestSearchByConfig, startSearch } from '@/lib/api';
@@ -17,7 +17,7 @@ export default function Home() {
   const [currentSearchId, setCurrentSearchId] = useState<number | null>(null);
   const [selectedConfig, setSelectedConfig] = useState<Config | null>(null);
   const [pendingDeleteIds, setPendingDeleteIds] = useState<number[] | null>(null);
-  const { config: latestConfig } = useConfig();
+  const { config: latestConfig } = useLatestConfig();
 
   const { search, isLoading: searchLoading, hasError: statusError, retry: retryStatus, isRunning, isCompleted } = useSearchStatus(
     currentSearchId,

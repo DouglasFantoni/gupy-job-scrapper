@@ -7,7 +7,12 @@ from rest_framework.test import APIClient
 from rest_framework import status
 from jobs.models import Config, Search, Vacancy
 from datetime import date
+from unittest.mock import patch, MagicMock
+from django.utils import timezone
 import json
+
+from jobs.views import run_search_task
+from gupy_scraper import GupyAPIError
 
 
 class ConfigViewSetTestCase(TestCase):
@@ -73,13 +78,23 @@ class SearchViewSetTestCase(TestCase):
             exclude_keywords=[]
         )
     
-    def test_create_search(self):
+    @patch('jobs.views.threading.Thread')
+    def test_create_search(self, mock_thread):
         """Testa criação de busca"""
         response = self.client.post('/api/searches/', {'config': self.config.id}, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertIn('id', response.data)
         self.assertEqual(response.data['status'], 'pending')
+        mock_thread.return_value.start.assert_called_once()
     
+    def test_search_is_immutable(self):
+        """PUT/PATCH/DELETE em buscas não são permitidos"""
+        search = Search.objects.create(config=self.config, config_snapshot={}, status='completed')
+        url = f'/api/searches/{search.id}/'
+        self.assertEqual(self.client.patch(url, {}, format='json').status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.put(url, {}, format='json').status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
     def test_get_search_status(self):
         """Testa obtenção de status de busca"""
         search = Search.objects.create(
@@ -116,7 +131,7 @@ class VacancyViewSetTestCase(TestCase):
             description='Python developer position',
             career_page_name='Test Company',
             type='CLT',
-            published_date=date.today(),
+            published_date=timezone.now(),
             workplace_types=['remote'],
             city='São Paulo',
             state='SP',
@@ -161,3 +176,54 @@ class VacancyViewSetTestCase(TestCase):
         response = self.client.post('/api/vacancies/', {}, format='json')
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
+
+
+class RunSearchTaskTestCase(TestCase):
+    """Testes para run_search_task (sem rede)"""
+
+    def setUp(self):
+        self.config = Config.objects.create(
+            name='Busca', title_keywords='ruby', description_required_keywords='',
+            workplace_types=[], exclude_keywords=[]
+        )
+        self.snapshot = {
+            'title_keywords': 'python, django',
+            'description_required_keywords': '',
+            'workplace_types': [], 'exclude_keywords': [], 'job_types': [],
+        }
+        self.search = Search.objects.create(config=self.config, config_snapshot=self.snapshot)
+
+    def _vacancy(self, job_id):
+        return {
+            'job_id': job_id, 'company_id': '', 'name': 'Dev', 'description': 'd',
+            'career_page_name': 'Empresa', 'type': 'vacancy_type_effective',
+            'published_date': timezone.now(), 'workplace_types': ['remote'],
+            'city': '', 'state': '', 'country': '', 'job_url': f'https://x.gupy.io/job/{job_id}',
+        }
+
+    @patch('jobs.views.JobScraperService')
+    def test_success_saves_vacancies_and_uses_snapshot_keywords(self, mock_service):
+        instance = mock_service.return_value
+        instance.search_jobs.return_value = ([self._vacancy('1'), self._vacancy('2')], {'erros_api': 0})
+        run_search_task(self.search.id)
+        self.search.refresh_from_db()
+        self.assertEqual(self.search.status, 'completed')
+        self.assertEqual(Vacancy.objects.count(), 2)
+        self.assertEqual(self.search.vacancies.count(), 2)
+        self.assertEqual(sorted(instance.search_jobs.call_args.args[0]), ['django', 'python'])  # snapshot, não a config viva ('ruby')
+
+    @patch('jobs.views.JobScraperService')
+    def test_api_error_marks_search_as_error(self, mock_service):
+        mock_service.return_value.search_jobs.side_effect = GupyAPIError('Todas as buscas falharam')
+        run_search_task(self.search.id)
+        self.search.refresh_from_db()
+        self.assertEqual(self.search.status, 'error')
+        self.assertIn('Todas as buscas falharam', self.search.error_message)
+
+    @patch('jobs.views.JobScraperService')
+    def test_partial_failure_completes_with_warning(self, mock_service):
+        mock_service.return_value.search_jobs.return_value = ([self._vacancy('1')], {'erros_api': 1})
+        run_search_task(self.search.id)
+        self.search.refresh_from_db()
+        self.assertEqual(self.search.status, 'completed')
+        self.assertIn('1 palavra', self.search.error_message)

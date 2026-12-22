@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from django.utils import timezone
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from datetime import datetime
 import threading
 import logging
@@ -29,9 +29,9 @@ def run_search_task(search_id):
         config = search.config
         config_snapshot = search.config_snapshot
         
-        title_keywords = parse_keywords(config.title_keywords)
-        description_keywords_str = config_snapshot.get('description_required_keywords', '') or config.description_required_keywords or ''
-        description_keywords = parse_keywords(description_keywords_str)
+        # Usa o snapshot (config no momento da busca); a config viva só como fallback
+        title_keywords = parse_keywords(config_snapshot.get('title_keywords') or config.title_keywords)
+        description_keywords = parse_keywords(config_snapshot.get('description_required_keywords', ''))
         
         date_start_dt = parse_date_from_snapshot(config_snapshot.get('date_start'))
         
@@ -53,30 +53,40 @@ def run_search_task(search_id):
         saved_count = 0
         with transaction.atomic():
             for vacancy_data in vacancies_data:
-                vacancy, created = Vacancy.objects.get_or_create(
-                    job_id=vacancy_data['job_id'],
-                    defaults={
-                        'company_id': vacancy_data.get('company_id', ''),
-                        'name': vacancy_data.get('name', ''),
-                        'description': vacancy_data.get('description', ''),
-                        'career_page_name': vacancy_data.get('career_page_name', ''),
-                        'type': vacancy_data.get('type', ''),
-                        'published_date': vacancy_data.get('published_date'),
-                        'workplace_types': vacancy_data.get('workplace_types', []),
-                        'city': vacancy_data.get('city', ''),
-                        'state': vacancy_data.get('state', ''),
-                        'country': vacancy_data.get('country', ''),
-                        'job_url': vacancy_data.get('job_url', ''),
-                    }
-                )
-                
+                defaults = {
+                    'company_id': vacancy_data.get('company_id', ''),
+                    'name': vacancy_data.get('name', ''),
+                    'description': vacancy_data.get('description', ''),
+                    'career_page_name': vacancy_data.get('career_page_name', ''),
+                    'type': vacancy_data.get('type', ''),
+                    'published_date': vacancy_data.get('published_date'),
+                    'workplace_types': vacancy_data.get('workplace_types', []),
+                    'city': vacancy_data.get('city', ''),
+                    'state': vacancy_data.get('state', ''),
+                    'country': vacancy_data.get('country', ''),
+                    'job_url': vacancy_data.get('job_url', ''),
+                }
+                try:
+                    # savepoint por vaga: uma busca concorrente que crie a mesma
+                    # vaga não derruba a busca inteira
+                    with transaction.atomic():
+                        vacancy, created = Vacancy.objects.get_or_create(
+                            job_id=vacancy_data['job_id'],
+                            defaults=defaults
+                        )
+                except IntegrityError:
+                    vacancy, created = Vacancy.objects.get(job_id=vacancy_data['job_id']), False
+
                 SearchVacancy.objects.get_or_create(
                     search=search,
                     vacancy=vacancy
                 )
-                
+
                 if created:
                     saved_count += 1
+        
+        if stats.get('erros_api'):
+            search.error_message = f"{stats['erros_api']} palavra(s)-chave falharam ao consultar a API da Gupy"
         
         search.status = 'completed'
         search.completed_at = timezone.now()
@@ -131,6 +141,8 @@ class SearchViewSet(viewsets.ModelViewSet):
     queryset = Search.objects.all()
     serializer_class = SearchSerializer
     permission_classes = [AllowAny]
+    # Buscas são imutáveis: só criar e consultar
+    http_method_names = ['get', 'post', 'head', 'options']
     
     def create(self, request, *args, **kwargs):
         """Cria uma nova busca e inicia processamento em background"""

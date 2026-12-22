@@ -34,7 +34,7 @@ por exemplo) onde isso não dá.
 ## Fora do escopo
 
 - Faixa salarial: a API pública da Gupy não expõe salário, então não há o que filtrar.
-- Correção do endpoint da Gupy: está sendo feita na branch `fix/scraper-gupy-api`.
+- Correção do endpoint da Gupy: entrou no #6.
 - Qualquer automação de candidatura ou integração com perfil.
 
 ## Testes

@@ -44,10 +44,10 @@ Buscas que estavam em andamento quando o backend reiniciou são marcadas como er
 
 ## Pré-requisitos
 
-- Docker
-- Docker Compose v2.24 ou superior (comando `docker compose`)
+- Docker e Docker Compose v2.24 ou superior (comando `docker compose`), **ou**
+- Python 3.12+, Node.js 22+ e pnpm 12 para rodar sem Docker (veja "Rodando sem Docker")
 
-**Não é necessário instalar Python, Node.js, pnpm ou qualquer outra dependência localmente.** As imagens usam Python 3.14, Node 26 (LTS) e pnpm 12.30.1 (versão fixada no `Dockerfile` e no `packageManager` do `package.json`). Para rodar o frontend fora do Docker, use Node 22 ou superior e pnpm 12 (`npx pnpm@12.30.1 ...`).
+Com Docker não é necessário instalar Python, Node.js nem pnpm na máquina. As imagens usam Python 3.14, Node 26 (LTS) e pnpm 12.30.1 (versão fixada no `Dockerfile` e no `packageManager` do `package.json`).
 
 ## Uso
 
@@ -74,6 +74,43 @@ docker compose up
 - `node_modules` e `.next` do frontend ficam em volumes anônimos do container; o `node_modules` do host não é usado
 
 **Acesse:** http://localhost:3000
+
+### Rodando sem Docker
+
+Útil quando não há daemon do Docker (WSL sem Docker Desktop, por exemplo). Rode os comandos a partir da raiz do repositório.
+
+Backend (porta 8000), em um terminal:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e packages/scraper -r apps/api/requirements.txt
+
+cd apps/api
+python manage.py migrate
+python manage.py runserver 8000
+```
+
+O banco fica em `apps/api/db.sqlite3` (troque com `DB_PATH=/caminho/db.sqlite3`). O `.env` da raiz é lido normalmente (o `load_dotenv` sobe as pastas até achar).
+
+Frontend (porta 3000), em outro terminal:
+
+```bash
+corepack enable
+cd apps/frontend
+pnpm install
+pnpm dev
+```
+
+O frontend chama `http://localhost:8000` por padrão; para outro endereço use `NEXT_PUBLIC_API_URL=http://host:porta pnpm dev`.
+
+Testes sem Docker (com a venv ativa):
+
+```bash
+(cd apps/api && pytest)
+(cd packages/scraper && pytest)
+(cd apps/frontend && pnpm test)
+```
 
 ### Executar Apenas Backend ou Frontend
 
@@ -173,7 +210,9 @@ docker compose exec frontend sh -c "pnpm run lint && pnpm exec tsc --noEmit"
 
 ### Vacancies
 
-- `GET /api/vacancies/` - Listar vagas (query params: search_id, exclude_deleted)
+- `GET /api/vacancies/` - Listar vagas (query params: `search_id`, `exclude_deleted`, `type`, `ordering=score`, `min_score`)
+  - Com `search_id`, cada vaga traz `score` (0 a 100), `matched_keywords` e `penalized_keywords`, calculados com a stack desejada da config da busca. Sem termos configurados, `score` vem `null` e `ordering`/`min_score` não têm efeito.
+  - `type` filtra pelo regime, aceita lista separada por vírgula (ex.: `vacancy_type_effective,vacancy_legal_entity`).
 - `POST /api/vacancies/{id}/view/` - Marcar vaga como vista
 - `POST /api/vacancies/{id}/delete/` - Soft delete de vaga
 - `GET /api/vacancies/open-all-unviewed/` - URLs de vagas não vistas
@@ -186,6 +225,7 @@ docker compose exec frontend sh -c "pnpm run lint && pnpm exec tsc --noEmit"
 4. **Marcar como Vista**: Ao clicar em "Ver Vaga", a vaga é marcada como vista
 5. **Soft Delete**: Exclusão visual de vagas (não remove do banco)
 6. **Abrir Todas Não Vistas**: Botão para abrir todas as vagas não vistas em novas abas
+7. **Aderência à stack**: na config, "Stack Desejada" e "Termos que Reduzem a Aderência" geram uma nota de 0 a 100 por vaga. A lista pode ser ordenada por essa nota ou por data. A conta: cada termo da stack achado no título ou na descrição vale a mesma fração de 100, e cada termo de redução tira 20 pontos. Mudar os termos reordena a lista na hora, sem rodar a busca de novo.
 
 ## Testes
 
